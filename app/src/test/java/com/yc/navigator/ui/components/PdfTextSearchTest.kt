@@ -8,7 +8,7 @@ class PdfTextSearchTest {
     @Test
     fun findsRussianWordsIgnoringCaseAcrossPages() {
         val matches = findPdfTextMatches(
-            listOf("Проверка высоты. Высота аэродрома.", "ВЫСОТА препятствия."),
+            listOf("Высота проверки. Высота аэродрома.", "ВЫСОТА препятствия."),
             "высота"
         )
 
