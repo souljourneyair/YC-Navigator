@@ -63,7 +63,8 @@ jobs:
           test -s "$APK"
           BUILD_TOOLS="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
-          ACTUAL="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          # Support both legacy apksigner output and current V1/V2 signer output.
+          ACTUAL="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:|V[12] Signer: certificate SHA-256 digest:/ {print $NF; exit}' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
           EXPECTED="8c4864a5f57a2c70941192d19fd262dda05f91f78f7892386244fe29ea3a7ddc"
           test -n "$ACTUAL" && test "$ACTUAL" = "$EXPECTED" || (echo "Release certificate does not match the v2.7 installation certificate" && exit 1)
 
