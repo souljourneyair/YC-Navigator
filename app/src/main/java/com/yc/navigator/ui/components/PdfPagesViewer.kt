@@ -154,9 +154,11 @@ fun PdfPagesViewer(
         selectedMatchIndex = 0
     }
 
-    LaunchedEffect(searchMatches, selectedMatchIndex) {
-        searchMatches.getOrNull(selectedMatchIndex)?.let { match ->
-            listState.animateScrollToItem(match.pageIndex)
+    LaunchedEffect(searchMatches, selectedMatchIndex, loading, pages.size) {
+        if (!loading) {
+            searchMatches.getOrNull(selectedMatchIndex)
+                ?.takeIf { it.pageIndex in pages.indices }
+                ?.let { match -> listState.animateScrollToItem(match.pageIndex) }
         }
     }
 
@@ -302,6 +304,8 @@ fun PdfPagesViewer(
                                     stringResource(R.string.pdf_search_error)
                                 searchQuery.isBlank() ->
                                     stringResource(R.string.pdf_search_enter_word)
+                                pageTexts?.all { it.isBlank() } == true ->
+                                    stringResource(R.string.pdf_search_no_text)
                                 searchMatches.isEmpty() ->
                                     stringResource(R.string.pdf_search_not_found)
                                 else -> stringResource(
