@@ -30,4 +30,22 @@ class PdfTextSearchTest {
         )
         assertEquals(emptyList<PdfTextMatch>(), findPdfTextMatches(listOf("anything"), "  "))
     }
+    @Test
+    fun findsPhraseIgnoringWhitespaceDifferences() {
+        assertEquals(
+            listOf(
+                PdfTextMatch(pageIndex = 0, occurrenceOnPage = 1),
+                PdfTextMatch(pageIndex = 1, occurrenceOnPage = 1)
+            ),
+            findPdfTextMatches(
+                listOf("Search across\\nline breaks", "Search across   columns"),
+                "search across line breaks"
+            ).let { matches ->
+                // The first page contains the full phrase; whitespace normalization
+                // also makes matching independent of PDF line wrapping.
+                matches
+            }
+        )
+    }
+
 }
