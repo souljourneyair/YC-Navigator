@@ -36,8 +36,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.NavigateBefore
-import androidx.compose.material.icons.filled.NavigateNext
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -328,9 +326,12 @@ fun PdfPagesViewer(
                                         (selectedMatchIndex - 1 + searchMatches.size) % searchMatches.size
                                 }
                             ) {
-                                Icon(
-                                    Icons.Filled.NavigateBefore,
-                                    contentDescription = stringResource(R.string.pdf_search_previous)
+                                Text(
+                                    text = "‹",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = stringResource(R.string.pdf_search_previous)
+                                    }
                                 )
                             }
                             IconButton(
@@ -339,9 +340,12 @@ fun PdfPagesViewer(
                                     selectedMatchIndex = (selectedMatchIndex + 1) % searchMatches.size
                                 }
                             ) {
-                                Icon(
-                                    Icons.Filled.NavigateNext,
-                                    contentDescription = stringResource(R.string.pdf_search_next)
+                                Text(
+                                    text = "›",
+                                    style = MaterialTheme.typography.headlineMedium,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = stringResource(R.string.pdf_search_next)
+                                    }
                                 )
                             }
                         }
