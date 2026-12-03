@@ -6,6 +6,7 @@ import android.os.ParcelFileDescriptor
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -57,6 +58,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
@@ -103,6 +106,7 @@ fun PdfPagesViewer(
     var searchOpen by remember(file.path) { mutableStateOf(false) }
     var searchQuery by remember(file.path) { mutableStateOf("") }
     var searchMatches by remember(file.path) { mutableStateOf<List<PdfTextMatch>>(emptyList()) }
+    var searchHighlights by remember(file.path) { mutableStateOf<List<PdfTextHighlight>>(emptyList()) }
     var selectedMatchIndex by remember(file.path) { mutableIntStateOf(0) }
 
     fun showZoomControls() {
@@ -141,6 +145,18 @@ fun PdfPagesViewer(
             pageTexts = extracted
         }.onFailure {
             textExtractionFailed = true
+        }
+    }
+
+    LaunchedEffect(file.path, searchQuery) {
+        searchHighlights = if (searchQuery.isBlank()) {
+            emptyList()
+        } else {
+            runCatching {
+                withContext(Dispatchers.IO) {
+                    extractPdfTextHighlights(context, file, searchQuery)
+                }
+            }.getOrDefault(emptyList())
         }
     }
 
@@ -246,16 +262,43 @@ fun PdfPagesViewer(
                             color = Color.White,
                             shadowElevation = 4.dp
                         ) {
-                            Image(
-                                bitmap = bitmap.asImageBitmap(),
-                                contentDescription = null,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .aspectRatio(
-                                        bitmap.width.toFloat() / bitmap.height.toFloat()
-                                    ),
-                                contentScale = ContentScale.Fit
-                            )
+                            Box(modifier = Modifier.fillMaxWidth()) {
+                                Image(
+                                    bitmap = bitmap.asImageBitmap(),
+                                    contentDescription = null,
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(
+                                            bitmap.width.toFloat() / bitmap.height.toFloat()
+                                        ),
+                                    contentScale = ContentScale.Fit
+                                )
+                                Canvas(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .aspectRatio(
+                                            bitmap.width.toFloat() / bitmap.height.toFloat()
+                                        )
+                                ) {
+                                    val pageHighlights = searchHighlights.filter { it.pageIndex == pages.indexOf(bitmap) }
+                                    pageHighlights.forEach { highlight ->
+                                        val isCurrent = searchMatches.getOrNull(selectedMatchIndex)
+                                            ?.let { it.pageIndex == highlight.pageIndex && it.occurrenceOnPage == (pageHighlights
+                                                .filter { it.matchIndex == highlight.matchIndex }
+                                                .map { it.matchIndex }
+                                                .distinct()
+                                                .indexOf(highlight.matchIndex) + 1) } == true
+                                        drawRect(
+                                            color = Color(0xFFFFEB3B).copy(alpha = if (isCurrent) 0.58f else 0.38f),
+                                            topLeft = Offset(highlight.left * size.width, highlight.top * size.height),
+                                            size = Size(
+                                                ((highlight.right - highlight.left) * size.width).coerceAtLeast(1f),
+                                                ((highlight.bottom - highlight.top) * size.height).coerceAtLeast(2f)
+                                            )
+                                        )
+                                    }
+                                }
+                            }
                         }
                     }
                 }
