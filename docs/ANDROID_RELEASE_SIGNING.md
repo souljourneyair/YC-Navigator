@@ -20,12 +20,8 @@ secrets:
 - `ANDROID_KEYSTORE_PASSWORD`: keystore password.
 - `ANDROID_KEY_ALIAS`: signing key alias.
 - `ANDROID_KEY_PASSWORD`: key password.
-- `ANDROID_SIGNING_CERT_SHA256`: SHA-256 fingerprint of the original v2.7
-  signing certificate, hexadecimal with or without colons.
 
-The release workflow refuses to publish unless the signing certificate matches
-`ANDROID_SIGNING_CERT_SHA256`. It also checks that the tag version matches
-`versionName` in `app/build.gradle.kts`.
+The release workflow contains the independently verified SHA-256 fingerprint of the v2.7 signing certificate and refuses to publish if the built APK does not match it. It also checks that the tag version matches `versionName` in `app/build.gradle.kts`.
 
 ## Publishing a release
 
