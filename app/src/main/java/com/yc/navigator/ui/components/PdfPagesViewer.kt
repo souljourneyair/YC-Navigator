@@ -281,13 +281,10 @@ fun PdfPagesViewer(
                                         )
                                 ) {
                                     val pageHighlights = searchHighlights.filter { it.pageIndex == pageIndex }
-                                    val currentMatchIndex = selectedMatchIndex
-                                    val currentMatch = searchMatches.getOrNull(currentMatchIndex)
-                                    val currentGlobalMatchIndex = if (currentMatch == null) -1 else searchMatches.indexOf(currentMatch)
                                     pageHighlights.forEach { highlight ->
-                                        val isCurrent = highlight.matchIndex == currentGlobalMatchIndex
+                                        val isCurrent = highlight.matchIndex == selectedMatchIndex
                                         drawRect(
-                                            color = Color(0xFFFFEB3B).copy(alpha = if (isCurrent) 0.58f else 0.38f),
+                                            color = Color(0xFFFFD600).copy(alpha = if (isCurrent) 0.68f else 0.46f),
                                             topLeft = Offset(highlight.left * size.width, highlight.top * size.height),
                                             size = Size(
                                                 ((highlight.right - highlight.left) * size.width).coerceAtLeast(1f),
