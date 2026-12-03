@@ -1,5 +1,6 @@
 {
   "versionCode": 5,
   "versionName": "2.7",
-  "apkUrl": "https://raw.githubusercontent.com/souljourneyair/YC-Navigator/main/YC-navigator-2.7.apk"
+  "apkUrl": "https://github.com/souljourneyair/YC-Navigator/releases/download/v2.7/YC-navigator-2.7.apk",
+  "sha256": "0caa9c43213802b50269da3a153fc1f5b5709e7edfd63f01f6714460fa843086"
 }
