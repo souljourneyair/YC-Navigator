@@ -58,16 +58,13 @@ jobs:
         run: ./gradlew assembleRelease
 
       - name: Verify APK signature and match the v2.7 signing certificate
-        env:
-          ANDROID_SIGNING_CERT_SHA256: ${{ secrets.ANDROID_SIGNING_CERT_SHA256 }}
         run: |
-          test -n "$ANDROID_SIGNING_CERT_SHA256" || (echo "Missing ANDROID_SIGNING_CERT_SHA256 secret (SHA-256 certificate fingerprint from the installed v2.7 APK)" && exit 1)
           APK="app/build/outputs/apk/release/app-release.apk"
           test -s "$APK"
           BUILD_TOOLS="$(ls -1 "$ANDROID_HOME/build-tools" | sort -V | tail -n1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --verbose --print-certs "$APK" | tee "$RUNNER_TEMP/apk-signature.txt"
           ACTUAL="$(awk -F': ' '/Signer #1 certificate SHA-256 digest:/ {print $2; exit}' "$RUNNER_TEMP/apk-signature.txt" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
-          EXPECTED="$(printf '%s' "$ANDROID_SIGNING_CERT_SHA256" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')"
+          EXPECTED="8c4864a5f57a2c70941192d19fd262dda05f91f78f7892386244fe29ea3a7ddc"
           test -n "$ACTUAL" && test "$ACTUAL" = "$EXPECTED" || (echo "Release certificate does not match the v2.7 installation certificate" && exit 1)
 
       - name: Verify release version and prepare APK
