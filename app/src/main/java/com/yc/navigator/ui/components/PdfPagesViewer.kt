@@ -295,6 +295,8 @@ fun PdfPagesViewer(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
+                            val previousDescription = stringResource(R.string.pdf_search_previous)
+                            val nextDescription = stringResource(R.string.pdf_search_next)
                             val status = when {
                                 pageTexts == null && !textExtractionFailed ->
                                     stringResource(R.string.pdf_search_loading)
@@ -330,7 +332,7 @@ fun PdfPagesViewer(
                                     text = "‹",
                                     style = MaterialTheme.typography.headlineMedium,
                                     modifier = Modifier.semantics {
-                                        contentDescription = stringResource(R.string.pdf_search_previous)
+                                        contentDescription = previousDescription
                                     }
                                 )
                             }
@@ -344,7 +346,7 @@ fun PdfPagesViewer(
                                     text = "›",
                                     style = MaterialTheme.typography.headlineMedium,
                                     modifier = Modifier.semantics {
-                                        contentDescription = stringResource(R.string.pdf_search_next)
+                                        contentDescription = nextDescription
                                     }
                                 )
                             }
