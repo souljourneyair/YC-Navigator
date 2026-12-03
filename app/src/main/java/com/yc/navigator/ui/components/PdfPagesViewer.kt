@@ -29,16 +29,22 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.NavigateBefore
+import androidx.compose.material.icons.filled.NavigateNext
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,6 +55,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -56,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -67,6 +75,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -91,6 +100,14 @@ fun PdfPagesViewer(
     var zoomControlsVisible by remember(file.path) { mutableStateOf(true) }
     var zoomControlsTick by remember(file.path) { mutableIntStateOf(0) }
     val renderMutex = remember(file.path) { Mutex() }
+    val context = LocalContext.current
+    val listState = rememberLazyListState()
+    var pageTexts by remember(file.path) { mutableStateOf<List<String>?>(null) }
+    var textExtractionFailed by remember(file.path) { mutableStateOf(false) }
+    var searchOpen by remember(file.path) { mutableStateOf(false) }
+    var searchQuery by remember(file.path) { mutableStateOf("") }
+    var searchMatches by remember(file.path) { mutableStateOf<List<PdfTextMatch>>(emptyList()) }
+    var selectedMatchIndex by remember(file.path) { mutableIntStateOf(0) }
 
     fun showZoomControls() {
         zoomControlsVisible = true
@@ -116,6 +133,32 @@ fun PdfPagesViewer(
         }.onFailure {
             failed = true
             loading = false
+        }
+    }
+
+    LaunchedEffect(file.path) {
+        pageTexts = null
+        textExtractionFailed = false
+        runCatching {
+            withContext(Dispatchers.IO) { extractPdfPageTexts(context, file) }
+        }.onSuccess { extracted ->
+            pageTexts = extracted
+        }.onFailure {
+            textExtractionFailed = true
+        }
+    }
+
+    LaunchedEffect(file.path, searchQuery, pageTexts) {
+        val extracted = pageTexts ?: return@LaunchedEffect
+        searchMatches = withContext(Dispatchers.Default) {
+            findPdfTextMatches(extracted, searchQuery)
+        }
+        selectedMatchIndex = 0
+    }
+
+    LaunchedEffect(searchMatches, selectedMatchIndex) {
+        searchMatches.getOrNull(selectedMatchIndex)?.let { match ->
+            listState.animateScrollToItem(match.pageIndex)
         }
     }
 
@@ -186,6 +229,7 @@ fun PdfPagesViewer(
                     }
             ) {
                 LazyColumn(
+                    state = listState,
                     modifier = Modifier
                         .width(viewportWidth * zoom)
                         .fillMaxHeight(),
@@ -218,6 +262,103 @@ fun PdfPagesViewer(
                     }
                 }
             }
+            if (searchOpen) {
+                Surface(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp
+                ) {
+                    Column(modifier = Modifier.padding(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            OutlinedTextField(
+                                value = searchQuery,
+                                onValueChange = { searchQuery = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                label = { Text(stringResource(R.string.pdf_search_hint)) }
+                            )
+                            IconButton(onClick = {
+                                searchQuery = ""
+                                searchOpen = false
+                            }) {
+                                Icon(
+                                    Icons.Filled.Close,
+                                    contentDescription = stringResource(R.string.action_close)
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            val status = when {
+                                pageTexts == null && !textExtractionFailed ->
+                                    stringResource(R.string.pdf_search_loading)
+                                textExtractionFailed ->
+                                    stringResource(R.string.pdf_search_error)
+                                searchQuery.isBlank() ->
+                                    stringResource(R.string.pdf_search_enter_word)
+                                searchMatches.isEmpty() ->
+                                    stringResource(R.string.pdf_search_not_found)
+                                else -> stringResource(
+                                    R.string.pdf_search_count,
+                                    selectedMatchIndex + 1,
+                                    searchMatches.size,
+                                    searchMatches[selectedMatchIndex].pageIndex + 1
+                                )
+                            }
+                            Text(
+                                text = status,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                enabled = searchMatches.isNotEmpty(),
+                                onClick = {
+                                    selectedMatchIndex =
+                                        (selectedMatchIndex - 1 + searchMatches.size) % searchMatches.size
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Filled.NavigateBefore,
+                                    contentDescription = stringResource(R.string.pdf_search_previous)
+                                )
+                            }
+                            IconButton(
+                                enabled = searchMatches.isNotEmpty(),
+                                onClick = {
+                                    selectedMatchIndex = (selectedMatchIndex + 1) % searchMatches.size
+                                }
+                            ) {
+                                Icon(
+                                    Icons.Filled.NavigateNext,
+                                    contentDescription = stringResource(R.string.pdf_search_next)
+                                )
+                            }
+                        }
+                    }
+                }
+            } else {
+                IconButton(
+                    onClick = { searchOpen = true },
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(8.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = stringResource(R.string.pdf_search)
+                    )
+                }
+            }
+
             AnimatedVisibility(
                 visible = zoomControlsVisible,
                 enter = fadeIn(),
