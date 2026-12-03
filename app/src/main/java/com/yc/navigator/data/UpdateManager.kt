@@ -2,7 +2,6 @@ package com.yc.navigator.data
 
 import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
@@ -139,12 +138,16 @@ class UpdateManager(context: Context) {
                 .map { sha256(it.toByteArray()) }
                 .toSet()
         }
-        require(downloadedSigners.all { it in trustedSigners }) {
-            "APK signing certificate does not match the installed application"
+        require(downloadedSigning.hasMultipleSigners() == installedSigning.hasMultipleSigners()) {
+            "APK signing configuration does not match the installed application"
         }
         if (installedSigning.hasMultipleSigners()) {
             require(downloadedSigners == trustedSigners) {
                 "APK signer set does not match the installed application"
+            }
+        } else {
+            require(downloadedSigners.size == 1 && downloadedSigners.single() in trustedSigners) {
+                "APK signing certificate does not match the installed application"
             }
         }
     }
