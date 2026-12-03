@@ -354,7 +354,7 @@ fun PdfPagesViewer(
                     }
                 }
             } else {
-                IconButton(
+                Button(
                     onClick = { searchOpen = true },
                     modifier = Modifier
                         .align(Alignment.TopEnd)
@@ -362,8 +362,10 @@ fun PdfPagesViewer(
                 ) {
                     Icon(
                         Icons.Filled.Search,
-                        contentDescription = stringResource(R.string.pdf_search)
+                        contentDescription = null
                     )
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.pdf_search))
                 }
             }
 
