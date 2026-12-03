@@ -21,18 +21,19 @@ fun extractPdfPageTexts(context: Context, file: File): List<String> {
             PDFTextStripper().apply {
                 startPage = pageIndex + 1
                 endPage = pageIndex + 1
+                sortByPosition = true
             }.getText(document)
         }
     }
 }
 
 fun findPdfTextMatches(pageTexts: List<String>, query: String): List<PdfTextMatch> {
-    val target = query.trim().lowercase(Locale.ROOT)
+    val target = query.trim().lowercase(Locale.ROOT).filterNot(Char::isWhitespace)
     if (target.isEmpty()) return emptyList()
 
     val matches = mutableListOf<PdfTextMatch>()
     pageTexts.forEachIndexed { pageIndex, text ->
-        val source = text.lowercase(Locale.ROOT)
+        val source = text.lowercase(Locale.ROOT).filterNot(Char::isWhitespace)
         var fromIndex = 0
         var occurrence = 0
         while (fromIndex <= source.length - target.length) {
@@ -73,7 +74,7 @@ fun extractPdfTextHighlights(
     file: File,
     query: String
 ): List<PdfTextHighlight> {
-    val target = query.trim().lowercase(Locale.ROOT)
+    val target = query.trim().lowercase(Locale.ROOT).filterNot(Char::isWhitespace)
     if (target.isEmpty()) return emptyList()
 
     PDFBoxResourceLoader.init(context.applicationContext)
@@ -109,18 +110,22 @@ fun extractPdfTextHighlights(
                     val top = ((position.yDirAdj - position.heightDir) / pageHeight).coerceIn(0f, 1f)
                     val right = ((position.xDirAdj + position.widthDirAdj) / pageWidth).coerceIn(0f, 1f)
                     val bottom = (position.yDirAdj / pageHeight).coerceIn(0f, 1f)
-                    unicode.map { char ->
-                        PositionedPdfChar(
-                            char.toString(),
-                            left,
-                            top,
-                            right.coerceAtLeast(left),
-                            bottom.coerceAtLeast(top)
-                        )
+                    unicode.flatMap { char ->
+                        char.toString().lowercase(Locale.ROOT)
+                            .filterNot(Char::isWhitespace)
+                            .map { normalizedChar ->
+                                PositionedPdfChar(
+                                    normalizedChar.toString(),
+                                    left,
+                                    top,
+                                    right.coerceAtLeast(left),
+                                    bottom.coerceAtLeast(top)
+                                )
+                            }
                     }
                 }
             }
-            val source = chars.joinToString("") { it.value }.lowercase(Locale.ROOT)
+            val source = chars.joinToString("") { it.value }
             var searchFrom = 0
             while (searchFrom <= source.length - target.length) {
                 val foundAt = source.indexOf(target, searchFrom)
