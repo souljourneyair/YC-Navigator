@@ -1,0 +1,48 @@
+name: Android build
+
+on:
+  push:
+    branches:
+      - feature/pdf-text-search
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Run unit tests
+        run: ./gradlew testDebugUnitTest
+
+      - name: Build version 2.8 APK
+        run: ./gradlew assembleDebug
+
+      - name: Verify APK version
+        run: |
+          test -f app/build/outputs/apk/debug/app-debug.apk
+          echo "APK built: app/build/outputs/apk/debug/app-debug.apk"
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: YC-navigator-2.8
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
