@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - feature/pdf-text-search
+      - feature/pdf-yellow-search-highlights
   pull_request:
     branches:
       - main
