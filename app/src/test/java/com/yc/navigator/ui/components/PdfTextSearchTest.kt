@@ -38,7 +38,7 @@ class PdfTextSearchTest {
                 PdfTextMatch(pageIndex = 1, occurrenceOnPage = 1)
             ),
             findPdfTextMatches(
-                listOf("Search across\\nline breaks", "Search across   line breaks"),
+                listOf("Search across\nline breaks", "Search across   line breaks"),
                 "across line"
             )
         )
