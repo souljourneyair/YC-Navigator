@@ -453,5 +453,15 @@
     <string name="help_section_calculations">Расчёты</string>
     <string name="help_calculations_content">• δн = δ − ΔM ± 180°.\n• УВ = δн − МПУ.\n• УС = asin(U · sin(УВ) / Vи).\n• МК = МПУ − УС.\n• W — путевая скорость по ветровому треугольнику.\n• t = S / W × 60, округление вверх до минуты.\n• Qрасч — от резерва Q60 вверх по маршруту с учётом qч и времени участков.\n• Нб.прив. = 100 + Нпреп − ((t0 − 15) / 300) · (100 + Нпреп).</string>
     <string name="help_disclaimer">Справка носит информационный характер и не заменяет официальные документы, РЛЭ и действующие правила. Проверяйте расчёты перед полётом.</string>
+    <string name="pdf_search">Поиск по документу</string>
+    <string name="pdf_search_hint">Введите слово или фразу</string>
+    <string name="pdf_search_loading">Подготовка поиска…</string>
+    <string name="pdf_search_error">Не удалось прочитать текст PDF</string>
+    <string name="pdf_search_enter_word">Введите слово для поиска</string>
+    <string name="pdf_search_not_found">Ничего не найдено</string>
+    <string name="pdf_search_count">Совпадение %1$d из %2$d · страница %3$d</string>
+    <string name="pdf_search_previous">Предыдущее совпадение</string>
+    <string name="pdf_search_next">Следующее совпадение</string>
+    <string name="pdf_search_no_text">В этом PDF нет текстового слоя. Для сканированных страниц поиск недоступен.</string>
 </resources>
 
