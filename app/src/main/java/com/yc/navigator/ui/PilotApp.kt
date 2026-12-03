@@ -150,8 +150,11 @@ fun PilotApp(viewModel: NavigatorViewModel = viewModel()) {
                         val file = updateManager.download(info)
                         updateManager.install(file)
                     }
-                } catch (_: Exception) {
-                    scope.launch { snackbarHost.showSnackbar(updateErrorMessage) }
+                } catch (error: Exception) {
+                    val details = error.localizedMessage?.takeIf { it.isNotBlank() }
+                    snackbarHost.showSnackbar(
+                        if (details == null) updateErrorMessage else "$updateErrorMessage: $details"
+                    )
                 } finally {
                     updateInProgress = false
                 }
