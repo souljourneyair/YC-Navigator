@@ -255,7 +255,7 @@ fun PdfPagesViewer(
                     ),
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    itemsIndexed(pages) { _, bitmap ->
+                    itemsIndexed(pages) { pageIndex, bitmap ->
                         Surface(
                             modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(4.dp),
@@ -280,14 +280,12 @@ fun PdfPagesViewer(
                                             bitmap.width.toFloat() / bitmap.height.toFloat()
                                         )
                                 ) {
-                                    val pageHighlights = searchHighlights.filter { it.pageIndex == pages.indexOf(bitmap) }
+                                    val pageHighlights = searchHighlights.filter { it.pageIndex == pageIndex }
+                                    val currentMatchIndex = selectedMatchIndex
+                                    val currentMatch = searchMatches.getOrNull(currentMatchIndex)
+                                    val currentGlobalMatchIndex = if (currentMatch == null) -1 else searchMatches.indexOf(currentMatch)
                                     pageHighlights.forEach { highlight ->
-                                        val isCurrent = searchMatches.getOrNull(selectedMatchIndex)
-                                            ?.let { it.pageIndex == highlight.pageIndex && it.occurrenceOnPage == (pageHighlights
-                                                .filter { it.matchIndex == highlight.matchIndex }
-                                                .map { it.matchIndex }
-                                                .distinct()
-                                                .indexOf(highlight.matchIndex) + 1) } == true
+                                        val isCurrent = highlight.matchIndex == currentGlobalMatchIndex
                                         drawRect(
                                             color = Color(0xFFFFEB3B).copy(alpha = if (isCurrent) 0.58f else 0.38f),
                                             topLeft = Offset(highlight.left * size.width, highlight.top * size.height),
