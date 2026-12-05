@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
 data class PdfBookmark(
     val id: String,
     val pageIndex: Int,
-    val number: Int
+    val number: Int,
+    val title: String = ""
 )
 
 @Serializable
