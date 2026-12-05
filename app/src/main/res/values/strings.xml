@@ -334,7 +334,7 @@
     <string name="settings_official_site">Официальный сайт программы:</string>
     <string name="settings_email">E-mail:</string>
     <string name="settings_github">Программа на GitHub:</string>
-    <string name="settings_vibe_coding">Программа написана посредством вайб-кодинга с использованием ИИ DeepSeek, Claude Code</string>
+    <string name="settings_vibe_coding">Программа написана посредством вайб-кодинга с использованием ИИ DeepSeek, Claude Code, ChatGPT и др.</string>
 
     <string name="unit_m">м</string>
     <string name="unit_ft">фт</string>
