@@ -104,6 +104,7 @@ fun PdfPagesViewer(
     var pageTexts by remember(file.path) { mutableStateOf<List<String>?>(null) }
     var textExtractionFailed by remember(file.path) { mutableStateOf(false) }
     var searchOpen by remember(file.path) { mutableStateOf(false) }
+    var toolsPanelVisible by remember(file.path) { mutableStateOf(false) }
     var searchQuery by remember(file.path) { mutableStateOf("") }
     var searchMatches by remember(file.path) { mutableStateOf<List<PdfTextMatch>>(emptyList()) }
     var searchHighlights by remember(file.path) { mutableStateOf<List<PdfTextHighlight>>(emptyList()) }
@@ -298,6 +299,22 @@ fun PdfPagesViewer(
                     }
                 }
             }
+            // A tap in the upper edge toggles the compact tools panel.
+            // Keeping this target separate from the page leaves the document unobstructed.
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .fillMaxWidth()
+                    .height(64.dp)
+                    .clickable(
+                        interactionSource = remember { MutableInteractionSource() },
+                        indication = null
+                    ) {
+                        toolsPanelVisible = !toolsPanelVisible
+                        showZoomControls()
+                    }
+            )
+
             if (searchOpen) {
                 Surface(
                     modifier = Modifier
@@ -321,6 +338,7 @@ fun PdfPagesViewer(
                             IconButton(onClick = {
                                 searchQuery = ""
                                 searchOpen = false
+                                toolsPanelVisible = false
                             }) {
                                 Icon(
                                     Icons.Filled.Close,
@@ -391,19 +409,38 @@ fun PdfPagesViewer(
                         }
                     }
                 }
-            } else {
-                Button(
-                    onClick = { searchOpen = true },
-                    modifier = Modifier
-                        .align(Alignment.TopEnd)
-                        .padding(8.dp)
+            }
+
+            AnimatedVisibility(
+                visible = toolsPanelVisible && !searchOpen,
+                enter = fadeIn(),
+                exit = fadeOut(),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(8.dp)
+            ) {
+                Surface(
+                    shape = RoundedCornerShape(16.dp),
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 8.dp,
+                    shadowElevation = 8.dp
                 ) {
-                    Icon(
-                        Icons.Filled.Search,
-                        contentDescription = null
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.pdf_search))
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(horizontal = 4.dp)
+                    ) {
+                        IconButton(
+                            onClick = {
+                                toolsPanelVisible = false
+                                searchOpen = true
+                            }
+                        ) {
+                            Icon(
+                                Icons.Filled.Search,
+                                contentDescription = stringResource(R.string.pdf_search)
+                            )
+                        }
+                    }
                 }
             }
 
