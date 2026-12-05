@@ -107,7 +107,23 @@ fun PdfPagesViewer(
     val renderMutex = remember(file.path) { Mutex() }
     val context = LocalContext.current
     val listState = rememberLazyListState()
-    val currentPageIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    // Select the page with the largest visible vertical area in the viewport.
+    // A small sliver of the previous page must not make it the active page.
+    val currentPageIndex by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            layoutInfo.visibleItemsInfo
+                .maxByOrNull { item ->
+                    val visibleTop = maxOf(item.offset, layoutInfo.viewportStartOffset)
+                    val visibleBottom = minOf(
+                        item.offset + item.size,
+                        layoutInfo.viewportEndOffset
+                    )
+                    (visibleBottom - visibleTop).coerceAtLeast(0)
+                }
+                ?.index ?: 0
+        }
+    }
     val currentPageBookmarked = currentPageIndex in bookmarkedPages
     var pageTexts by remember(file.path) { mutableStateOf<List<String>?>(null) }
     var textExtractionFailed by remember(file.path) { mutableStateOf(false) }
