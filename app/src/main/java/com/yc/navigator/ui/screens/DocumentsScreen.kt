@@ -27,6 +27,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -66,6 +67,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.yc.navigator.R
 import com.yc.navigator.data.DocumentNode
+import com.yc.navigator.data.PdfBookmark
 import com.yc.navigator.ui.NavigatorViewModel
 import com.yc.navigator.ui.components.PdfPagesViewer
 import kotlinx.coroutines.launch
@@ -82,6 +84,7 @@ fun DocumentsScreen(
     onRename: (String, String) -> Boolean,
     onDelete: (String) -> Unit,
     onImportDocument: suspend (String, Uri, String) -> DocumentNode?,
+    onToggleBookmark: (String, Int) -> Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -90,11 +93,15 @@ fun DocumentsScreen(
     val maxDepthMessage = stringResource(R.string.documents_max_depth)
     val uploadSuccess = stringResource(R.string.documents_upload_success)
     val uploadError = stringResource(R.string.documents_upload_error)
+    val bookmarkAddedMessage = stringResource(R.string.pdf_bookmark_added)
+    val bookmarkRemovedMessage = stringResource(R.string.pdf_bookmark_removed)
 
     var selectedFolderId by rememberSaveable { mutableStateOf<String?>(null) }
     var selectedFileId by rememberSaveable { mutableStateOf<String?>(null) }
     var expandedIds by remember { mutableStateOf<Set<String>>(emptySet()) }
     var uploadFolderId by remember { mutableStateOf<String?>(null) }
+    var bookmarkPageRequest by rememberSaveable { mutableStateOf(0) }
+    var bookmarkNavigationKey by rememberSaveable { mutableStateOf(0) }
 
     var folderDialogVisible by remember { mutableStateOf(false) }
     var folderDialogParentId by remember { mutableStateOf<String?>(null) }
@@ -181,6 +188,26 @@ fun DocumentsScreen(
     fun openFile(node: DocumentNode) {
         selectedFileId = node.id
         selectedFolderId = documentParentId(node.id)
+        bookmarkPageRequest = 0
+        bookmarkNavigationKey += 1
+    }
+
+    fun openBookmark(node: DocumentNode, bookmark: PdfBookmark) {
+        openFile(node)
+        bookmarkPageRequest = bookmark.pageIndex
+        bookmarkNavigationKey += 1
+        var parentId = documentParentId(node.id)
+        val ancestors = mutableSetOf<String>()
+        while (parentId != null) {
+            ancestors += parentId
+            parentId = documentParentId(parentId)
+        }
+        expandedIds = expandedIds + ancestors + node.id + ("bookmarks:" + node.id)
+    }
+
+    fun toggleBookmarkSection(nodeId: String) {
+        val sectionId = "bookmarks:" + nodeId
+        expandedIds = if (sectionId in expandedIds) expandedIds - sectionId else expandedIds + sectionId
     }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -205,6 +232,11 @@ fun DocumentsScreen(
                                 openFile(node)
                                 scope.launch { drawerState.close() }
                             },
+                            onBookmarkClick = { node, bookmark ->
+                                openBookmark(node, bookmark)
+                                scope.launch { drawerState.close() }
+                            },
+                            onToggleBookmarkSection = ::toggleBookmarkSection,
                             onAddFolder = ::requestAddFolder,
                             onRename = { node ->
                                 renameTarget = node
@@ -226,6 +258,17 @@ fun DocumentsScreen(
                     compact = true,
                     onOpenFolders = { scope.launch { drawerState.open() } },
                     onAddFile = ::requestUpload,
+                    initialPage = bookmarkPageRequest,
+                    pageNavigationKey = bookmarkNavigationKey,
+                    bookmarkedPages = currentFile?.bookmarks?.map { it.pageIndex }?.toSet().orEmpty(),
+                    onToggleBookmark = { pageIndex ->
+                        currentFile?.let { file ->
+                            val added = onToggleBookmark(file.id, pageIndex)
+                            scope.launch {
+                                snackbarHost.showSnackbar(if (added) bookmarkAddedMessage else bookmarkRemovedMessage)
+                            }
+                        }
+                    },
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -241,6 +284,8 @@ fun DocumentsScreen(
                         .fillMaxHeight(),
                     onFolderClick = ::toggleFolder,
                     onFileClick = ::openFile,
+                    onBookmarkClick = ::openBookmark,
+                    onToggleBookmarkSection = ::toggleBookmarkSection,
                     onAddFolder = ::requestAddFolder,
                     onRename = { node ->
                         renameTarget = node
@@ -260,6 +305,17 @@ fun DocumentsScreen(
                     compact = false,
                     onOpenFolders = {},
                     onAddFile = ::requestUpload,
+                    initialPage = bookmarkPageRequest,
+                    pageNavigationKey = bookmarkNavigationKey,
+                    bookmarkedPages = currentFile?.bookmarks?.map { it.pageIndex }?.toSet().orEmpty(),
+                    onToggleBookmark = { pageIndex ->
+                        currentFile?.let { file ->
+                            val added = onToggleBookmark(file.id, pageIndex)
+                            scope.launch {
+                                snackbarHost.showSnackbar(if (added) bookmarkAddedMessage else bookmarkRemovedMessage)
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .weight(1f)
                         .fillMaxHeight()
@@ -397,6 +453,8 @@ private fun DocumentsSidebar(
     expandedIds: Set<String>,
     onFolderClick: (DocumentNode) -> Unit,
     onFileClick: (DocumentNode) -> Unit,
+    onBookmarkClick: (DocumentNode, PdfBookmark) -> Unit,
+    onToggleBookmarkSection: (String) -> Unit,
     onAddFolder: () -> Unit,
     onRename: (DocumentNode) -> Unit,
     onDelete: (DocumentNode) -> Unit,
@@ -440,6 +498,8 @@ private fun DocumentsSidebar(
                     expandedIds = expandedIds,
                     onFolderClick = onFolderClick,
                     onFileClick = onFileClick,
+                    onBookmarkClick = onBookmarkClick,
+                    onToggleBookmarkSection = onToggleBookmarkSection,
                     onRename = onRename,
                     onDelete = onDelete
                 )
@@ -468,6 +528,8 @@ private fun DocumentTreeRow(
     expandedIds: Set<String>,
     onFolderClick: (DocumentNode) -> Unit,
     onFileClick: (DocumentNode) -> Unit,
+    onBookmarkClick: (DocumentNode, PdfBookmark) -> Unit,
+    onToggleBookmarkSection: (String) -> Unit,
     onRename: (DocumentNode) -> Unit,
     onDelete: (DocumentNode) -> Unit
 ) {
@@ -588,9 +650,70 @@ private fun DocumentTreeRow(
                     expandedIds = expandedIds,
                     onFolderClick = onFolderClick,
                     onFileClick = onFileClick,
+                    onBookmarkClick = onBookmarkClick,
+                    onToggleBookmarkSection = onToggleBookmarkSection,
                     onRename = onRename,
                     onDelete = onDelete
                 )
+            }
+        }
+
+        if (!node.isFolder && node.bookmarks.isNotEmpty()) {
+            val bookmarksSectionId = "bookmarks:" + node.id
+            val bookmarksExpanded = bookmarksSectionId in expandedIds
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onToggleBookmarkSection(node.id) }
+                        .padding(start = ((depth - 1) * 14).dp + 40.dp, end = 8.dp, top = 4.dp, bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = if (bookmarksExpanded) Icons.Filled.KeyboardArrowDown else Icons.AutoMirrored.Filled.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    Icon(
+                        imageVector = Icons.Filled.Bookmark,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                        tint = MaterialTheme.colorScheme.primary
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        text = stringResource(R.string.documents_bookmarks),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (bookmarksExpanded) {
+                    node.bookmarks.sortedBy { it.number }.forEach { bookmark ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(6.dp))
+                                .clickable { onBookmarkClick(node, bookmark) }
+                                .padding(start = ((depth - 1) * 14).dp + 62.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Bookmark,
+                                contentDescription = null,
+                                modifier = Modifier.size(15.dp),
+                                tint = MaterialTheme.colorScheme.primary
+                            )
+                            Spacer(Modifier.width(7.dp))
+                            Text(
+                                text = stringResource(R.string.pdf_bookmark_item, bookmark.number, bookmark.pageIndex + 1),
+                                style = MaterialTheme.typography.bodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
             }
         }
     }
@@ -604,6 +727,10 @@ private fun DocumentsContent(
     compact: Boolean,
     onOpenFolders: () -> Unit,
     onAddFile: () -> Unit,
+    initialPage: Int,
+    pageNavigationKey: Int,
+    bookmarkedPages: Set<Int>,
+    onToggleBookmark: (Int) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier) {
@@ -663,7 +790,11 @@ private fun DocumentsContent(
                     if (currentFileFile != null && currentFileFile.exists()) {
                         PdfPagesViewer(
                             file = currentFileFile,
-                            modifier = Modifier.fillMaxSize()
+                            modifier = Modifier.fillMaxSize(),
+                            initialPage = initialPage,
+                            pageNavigationKey = pageNavigationKey,
+                            bookmarkedPages = bookmarkedPages,
+                            onToggleBookmark = onToggleBookmark
                         )
                     } else {
                         DocumentsEmptyState(
