@@ -84,7 +84,7 @@ fun DocumentsScreen(
     onRename: (String, String) -> Boolean,
     onDelete: (String) -> Unit,
     onImportDocument: suspend (String, Uri, String) -> DocumentNode?,
-    onToggleBookmark: (String, Int) -> Boolean,
+    onToggleBookmark: (String, Int, String) -> Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -261,9 +261,10 @@ fun DocumentsScreen(
                     initialPage = bookmarkPageRequest,
                     pageNavigationKey = bookmarkNavigationKey,
                     bookmarkedPages = currentFile?.bookmarks?.map { it.pageIndex }?.toSet().orEmpty(),
-                    onToggleBookmark = { pageIndex ->
+                    nextBookmarkNumber = (currentFile?.bookmarks?.maxOfOrNull { it.number } ?: 0) + 1,
+                    onToggleBookmark = { pageIndex, title ->
                         currentFile?.let { file ->
-                            val added = onToggleBookmark(file.id, pageIndex)
+                            val added = onToggleBookmark(file.id, pageIndex, title)
                             scope.launch {
                                 snackbarHost.showSnackbar(if (added) bookmarkAddedMessage else bookmarkRemovedMessage)
                             }
@@ -308,9 +309,10 @@ fun DocumentsScreen(
                     initialPage = bookmarkPageRequest,
                     pageNavigationKey = bookmarkNavigationKey,
                     bookmarkedPages = currentFile?.bookmarks?.map { it.pageIndex }?.toSet().orEmpty(),
-                    onToggleBookmark = { pageIndex ->
+                    nextBookmarkNumber = (currentFile?.bookmarks?.maxOfOrNull { it.number } ?: 0) + 1,
+                    onToggleBookmark = { pageIndex, title ->
                         currentFile?.let { file ->
-                            val added = onToggleBookmark(file.id, pageIndex)
+                            val added = onToggleBookmark(file.id, pageIndex, title)
                             scope.launch {
                                 snackbarHost.showSnackbar(if (added) bookmarkAddedMessage else bookmarkRemovedMessage)
                             }
@@ -696,7 +698,11 @@ private fun DocumentTreeRow(
                             Text("🔖", fontSize = 13.sp)
                             Spacer(Modifier.width(7.dp))
                             Text(
-                                text = stringResource(R.string.pdf_bookmark_item, bookmark.number, bookmark.pageIndex + 1),
+                                text = if (bookmark.title.isBlank()) {
+                                    stringResource(R.string.pdf_bookmark_item, bookmark.number, bookmark.pageIndex + 1)
+                                } else {
+                                    stringResource(R.string.pdf_bookmark_item_named, bookmark.title, bookmark.pageIndex + 1)
+                                },
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -720,7 +726,8 @@ private fun DocumentsContent(
     initialPage: Int,
     pageNavigationKey: Int,
     bookmarkedPages: Set<Int>,
-    onToggleBookmark: (Int) -> Unit,
+    nextBookmarkNumber: Int,
+    onToggleBookmark: (Int, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     Column(modifier) {
@@ -784,6 +791,7 @@ private fun DocumentsContent(
                             initialPage = initialPage,
                             pageNavigationKey = pageNavigationKey,
                             bookmarkedPages = bookmarkedPages,
+                            nextBookmarkNumber = nextBookmarkNumber,
                             onToggleBookmark = onToggleBookmark
                         )
                     } else {
