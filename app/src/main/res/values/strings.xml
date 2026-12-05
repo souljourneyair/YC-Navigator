@@ -388,6 +388,12 @@
     <string name="documents_default_aip">AIP</string>
     <string name="documents_open_folders">Открыть папки</string>
     <string name="documents_no_folders">Папок пока нет</string>
+    <string name="documents_bookmarks">Закладки</string>
+    <string name="pdf_bookmark_item">Закладка %1$d · стр. %2$d</string>
+    <string name="pdf_bookmark_added">Закладка добавлена</string>
+    <string name="pdf_bookmark_removed">Закладка удалена</string>
+    <string name="pdf_bookmark_add">Добавить закладку</string>
+    <string name="pdf_bookmark_remove">Удалить закладку</string>
     <string name="pdf_loading">Открываю документ…</string>
     <string name="pdf_open_error">Не удалось открыть PDF</string>
 

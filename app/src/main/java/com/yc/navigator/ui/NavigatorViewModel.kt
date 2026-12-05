@@ -11,6 +11,7 @@ import androidx.lifecycle.viewModelScope
 import com.yc.navigator.data.AircraftTypesStore
 import com.yc.navigator.data.AppSettings
 import com.yc.navigator.data.DocumentNode
+import com.yc.navigator.data.PdfBookmark
 import com.yc.navigator.data.DocumentsRepository
 import com.yc.navigator.data.IdGenerator
 import com.yc.navigator.data.ImportException
@@ -313,6 +314,29 @@ class NavigatorViewModel(application: Application) : AndroidViewModel(applicatio
         }
         persistDocuments()
         return node
+    }
+
+    fun toggleDocumentBookmark(nodeId: String, pageIndex: Int): Boolean {
+        if (pageIndex < 0) return false
+        val node = findDocumentNode(documentItems, nodeId) ?: return false
+        if (node.isFolder) return false
+        val existing = node.bookmarks.firstOrNull { it.pageIndex == pageIndex }
+        documentItems = updateDocumentNode(documentItems, nodeId) { current ->
+            if (existing != null) {
+                current.copy(bookmarks = current.bookmarks.filterNot { it.pageIndex == pageIndex })
+            } else {
+                val nextNumber = (current.bookmarks.maxOfOrNull { it.number } ?: 0) + 1
+                current.copy(
+                    bookmarks = current.bookmarks + PdfBookmark(
+                        id = UUID.randomUUID().toString(),
+                        pageIndex = pageIndex,
+                        number = nextNumber
+                    )
+                )
+            }
+        }
+        persistDocuments()
+        return existing == null
     }
 
     fun renameDocumentNode(nodeId: String, name: String): Boolean {

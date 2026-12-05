@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -69,6 +70,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.yc.navigator.R
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -88,7 +90,11 @@ private const val ZOOM_CONTROLS_HIDE_MS = 3000L
 @Composable
 fun PdfPagesViewer(
     file: File,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    initialPage: Int = 0,
+    pageNavigationKey: Int = 0,
+    bookmarkedPages: Set<Int> = emptySet(),
+    onToggleBookmark: (Int) -> Unit = {}
 ) {
     var pages by remember(file.path) { mutableStateOf<List<Bitmap>>(emptyList()) }
     var loading by remember(file.path) { mutableStateOf(true) }
@@ -101,6 +107,8 @@ fun PdfPagesViewer(
     val renderMutex = remember(file.path) { Mutex() }
     val context = LocalContext.current
     val listState = rememberLazyListState()
+    val currentPageIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    val currentPageBookmarked = currentPageIndex in bookmarkedPages
     var pageTexts by remember(file.path) { mutableStateOf<List<String>?>(null) }
     var textExtractionFailed by remember(file.path) { mutableStateOf(false) }
     var searchOpen by remember(file.path) { mutableStateOf(false) }
@@ -119,6 +127,12 @@ fun PdfPagesViewer(
         if (zoomControlsVisible) {
             delay(ZOOM_CONTROLS_HIDE_MS)
             zoomControlsVisible = false
+        }
+    }
+
+    LaunchedEffect(file.path, pageNavigationKey, pages.size, loading) {
+        if (!loading && pageNavigationKey > 0 && pages.isNotEmpty()) {
+            listState.animateScrollToItem(initialPage.coerceIn(pages.indices))
         }
     }
 
@@ -416,6 +430,13 @@ fun PdfPagesViewer(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
+                        IconButton(onClick = { onToggleBookmark(currentPageIndex) }) {
+                            Text(
+                                text = "🔖",
+                                fontSize = 20.sp,
+                                color = if (currentPageBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
                         IconButton(
                             onClick = {
                                 toolsPanelVisible = false
