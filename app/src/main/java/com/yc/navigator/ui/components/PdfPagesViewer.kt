@@ -235,6 +235,9 @@ fun PdfPagesViewer(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
+                        if (!searchOpen) {
+                            toolsPanelVisible = !toolsPanelVisible
+                        }
                         showZoomControls()
                     }
                     .horizontalScroll(horizontalScroll)
@@ -299,22 +302,6 @@ fun PdfPagesViewer(
                     }
                 }
             }
-            // A tap in the upper edge toggles the compact tools panel.
-            // Keeping this target separate from the page leaves the document unobstructed.
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .fillMaxWidth()
-                    .height(64.dp)
-                    .clickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null
-                    ) {
-                        toolsPanelVisible = !toolsPanelVisible
-                        showZoomControls()
-                    }
-            )
-
             if (searchOpen) {
                 Surface(
                     modifier = Modifier
