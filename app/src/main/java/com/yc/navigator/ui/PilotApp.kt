@@ -417,7 +417,8 @@ fun PilotApp(viewModel: NavigatorViewModel = viewModel()) {
                         onAddFolder = viewModel::addDocumentFolder,
                         onRename = viewModel::renameDocumentNode,
                         onDelete = viewModel::deleteDocumentNode,
-                        onImportDocument = viewModel::importDocument
+                        onImportDocument = viewModel::importDocument,
+                        onToggleBookmark = viewModel::toggleDocumentBookmark
                     )
 
                     3 -> WeatherScreen(
