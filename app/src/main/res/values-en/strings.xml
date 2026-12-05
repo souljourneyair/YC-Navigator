@@ -334,7 +334,7 @@
     <string name="settings_official_site">Official website:</string>
     <string name="settings_email">E-mail:</string>
     <string name="settings_github">Program on GitHub:</string>
-    <string name="settings_vibe_coding">The app was built with vibe coding using DeepSeek and Claude Code AI</string>
+    <string name="settings_vibe_coding">The app was built with vibe coding using DeepSeek, Claude Code, ChatGPT, and other AI tools</string>
 
     <string name="unit_m">m</string>
     <string name="unit_ft">ft</string>
