@@ -38,6 +38,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -58,6 +59,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -68,6 +71,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -94,7 +99,8 @@ fun PdfPagesViewer(
     initialPage: Int = 0,
     pageNavigationKey: Int = 0,
     bookmarkedPages: Set<Int> = emptySet(),
-    onToggleBookmark: (Int) -> Unit = {}
+    nextBookmarkNumber: Int = 1,
+    onToggleBookmark: (Int, String) -> Unit = { _, _ -> }
 ) {
     var pages by remember(file.path) { mutableStateOf<List<Bitmap>>(emptyList()) }
     var loading by remember(file.path) { mutableStateOf(true) }
@@ -107,7 +113,23 @@ fun PdfPagesViewer(
     val renderMutex = remember(file.path) { Mutex() }
     val context = LocalContext.current
     val listState = rememberLazyListState()
-    val currentPageIndex by remember { derivedStateOf { listState.firstVisibleItemIndex } }
+    // Select the page with the largest visible vertical area in the viewport.
+    // A small sliver of the previous page must not make it the active page.
+    val currentPageIndex by remember {
+        derivedStateOf {
+            val layoutInfo = listState.layoutInfo
+            layoutInfo.visibleItemsInfo
+                .maxByOrNull { item ->
+                    val visibleTop = maxOf(item.offset, layoutInfo.viewportStartOffset)
+                    val visibleBottom = minOf(
+                        item.offset + item.size,
+                        layoutInfo.viewportEndOffset
+                    )
+                    (visibleBottom - visibleTop).coerceAtLeast(0)
+                }
+                ?.index ?: 0
+        }
+    }
     val currentPageBookmarked = currentPageIndex in bookmarkedPages
     var pageTexts by remember(file.path) { mutableStateOf<List<String>?>(null) }
     var textExtractionFailed by remember(file.path) { mutableStateOf(false) }
@@ -117,6 +139,16 @@ fun PdfPagesViewer(
     var searchMatches by remember(file.path) { mutableStateOf<List<PdfTextMatch>>(emptyList()) }
     var searchHighlights by remember(file.path) { mutableStateOf<List<PdfTextHighlight>>(emptyList()) }
     var selectedMatchIndex by remember(file.path) { mutableIntStateOf(0) }
+    var bookmarkDialogVisible by remember(file.path) { mutableStateOf(false) }
+    var bookmarkName by remember(file.path) { mutableStateOf(TextFieldValue("")) }
+    val bookmarkNameFocusRequester = remember { FocusRequester() }
+    val defaultBookmarkName = stringResource(R.string.pdf_bookmark_default_name, nextBookmarkNumber)
+
+    LaunchedEffect(bookmarkDialogVisible) {
+        if (bookmarkDialogVisible) {
+            bookmarkNameFocusRequester.requestFocus()
+        }
+    }
 
     fun showZoomControls() {
         zoomControlsVisible = true
@@ -412,6 +444,39 @@ fun PdfPagesViewer(
                 }
             }
 
+            if (bookmarkDialogVisible) {
+                AlertDialog(
+                    onDismissRequest = { bookmarkDialogVisible = false },
+                    title = { Text(stringResource(R.string.pdf_bookmark_dialog_title)) },
+                    text = {
+                        OutlinedTextField(
+                            value = bookmarkName,
+                            onValueChange = { bookmarkName = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .focusRequester(bookmarkNameFocusRequester),
+                            singleLine = true
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                val title = bookmarkName.text.trim().ifEmpty { defaultBookmarkName }
+                                onToggleBookmark(currentPageIndex, title)
+                                bookmarkDialogVisible = false
+                            }
+                        ) {
+                            Text(stringResource(R.string.action_save))
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { bookmarkDialogVisible = false }) {
+                            Text(stringResource(R.string.action_cancel))
+                        }
+                    }
+                )
+            }
+
             AnimatedVisibility(
                 visible = toolsPanelVisible && !searchOpen,
                 enter = fadeIn(),
@@ -430,7 +495,19 @@ fun PdfPagesViewer(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
-                        IconButton(onClick = { onToggleBookmark(currentPageIndex) }) {
+                        IconButton(
+                            onClick = {
+                                if (currentPageBookmarked) {
+                                    onToggleBookmark(currentPageIndex, "")
+                                } else {
+                                    bookmarkName = TextFieldValue(
+                                        text = defaultBookmarkName,
+                                        selection = TextRange(0, defaultBookmarkName.length)
+                                    )
+                                    bookmarkDialogVisible = true
+                                }
+                            }
+                        ) {
                             Text(
                                 text = "🔖",
                                 fontSize = 20.sp,

@@ -316,7 +316,7 @@ class NavigatorViewModel(application: Application) : AndroidViewModel(applicatio
         return node
     }
 
-    fun toggleDocumentBookmark(nodeId: String, pageIndex: Int): Boolean {
+    fun toggleDocumentBookmark(nodeId: String, pageIndex: Int, title: String = ""): Boolean {
         if (pageIndex < 0) return false
         val node = findDocumentNode(documentItems, nodeId) ?: return false
         if (node.isFolder) return false
@@ -330,7 +330,8 @@ class NavigatorViewModel(application: Application) : AndroidViewModel(applicatio
                     bookmarks = current.bookmarks + PdfBookmark(
                         id = UUID.randomUUID().toString(),
                         pageIndex = pageIndex,
-                        number = nextNumber
+                        number = nextNumber,
+                        title = title.trim().ifEmpty { "Закладка $nextNumber" }
                     )
                 )
             }
