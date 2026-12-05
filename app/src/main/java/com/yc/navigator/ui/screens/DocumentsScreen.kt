@@ -27,7 +27,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.MoreVert
@@ -675,12 +674,7 @@ private fun DocumentTreeRow(
                         modifier = Modifier.size(16.dp),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant
                     )
-                    Icon(
-                        imageVector = Icons.Filled.Bookmark,
-                        contentDescription = null,
-                        modifier = Modifier.size(16.dp),
-                        tint = MaterialTheme.colorScheme.primary
-                    )
+                    Text("🔖", fontSize = 14.sp)
                     Spacer(Modifier.width(6.dp))
                     Text(
                         text = stringResource(R.string.documents_bookmarks),
@@ -698,12 +692,7 @@ private fun DocumentTreeRow(
                                 .padding(start = ((depth - 1) * 14).dp + 62.dp, end = 8.dp, top = 5.dp, bottom = 5.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Icon(
-                                imageVector = Icons.Filled.Bookmark,
-                                contentDescription = null,
-                                modifier = Modifier.size(15.dp),
-                                tint = MaterialTheme.colorScheme.primary
-                            )
+                            Text("🔖", fontSize = 13.sp)
                             Spacer(Modifier.width(7.dp))
                             Text(
                                 text = stringResource(R.string.pdf_bookmark_item, bookmark.number, bookmark.pageIndex + 1),
