@@ -36,8 +36,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Bookmark
-import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Button
@@ -432,19 +430,10 @@ fun PdfPagesViewer(
                         modifier = Modifier.padding(horizontal = 4.dp)
                     ) {
                         IconButton(onClick = { onToggleBookmark(currentPageIndex) }) {
-                            Icon(
-                                imageVector = if (currentPageBookmarked) {
-                                    Icons.Filled.Bookmark
-                                } else {
-                                    Icons.Filled.BookmarkBorder
-                                },
-                                contentDescription = stringResource(
-                                    if (currentPageBookmarked) {
-                                        R.string.pdf_bookmark_remove
-                                    } else {
-                                        R.string.pdf_bookmark_add
-                                    }
-                                )
+                            Text(
+                                text = if (currentPageBookmarked) "🔖" else "♧",
+                                fontSize = 20.sp,
+                                color = MaterialTheme.colorScheme.onSurface
                             )
                         }
                         IconButton(
