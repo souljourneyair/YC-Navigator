@@ -431,9 +431,9 @@ fun PdfPagesViewer(
                     ) {
                         IconButton(onClick = { onToggleBookmark(currentPageIndex) }) {
                             Text(
-                                text = if (currentPageBookmarked) "🔖" else "♧",
+                                text = "🔖",
                                 fontSize = 20.sp,
-                                color = MaterialTheme.colorScheme.onSurface
+                                color = if (currentPageBookmarked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface
                             )
                         }
                         IconButton(
