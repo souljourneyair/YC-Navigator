@@ -416,7 +416,7 @@ fun AipParserScreen() {
                                 },
                                 onSelect = { node ->
                                     selectedTitle = node.title
-                                    if (node.url.endsWith(".pdf", ignoreCase = true)) {
+                                    if (runCatching { URL(node.url).path.endsWith(".pdf", ignoreCase = true) }.getOrDefault(false)) {
                                         pdfUrl = node.url
                                     } else if (node.url.isNotBlank()) {
                                         pdfUrl = null
