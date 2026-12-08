@@ -253,7 +253,6 @@ fun AipParserScreen(languageTag: String) {
     }
 
     val onPdfRequested = rememberUpdatedState<(String) -> Unit> { url ->
-        selectedUrl = url
         selectedTitle = url.substringAfterLast('/').substringBefore('?').ifBlank { "PDF" }
         pdfUrl = url
         webView?.stopLoading()
@@ -447,6 +446,11 @@ fun AipParserScreen(languageTag: String) {
                                 if (pdfUrl == null && view.url != selectedUrl) {
                                     view.loadUrl(selectedUrl)
                                 }
+                            },
+                            onRelease = { releasedView ->
+                                releasedView.stopLoading()
+                                releasedView.destroy()
+                                if (webView === releasedView) webView = null
                             }
                         )
                         if (webLoading) {
