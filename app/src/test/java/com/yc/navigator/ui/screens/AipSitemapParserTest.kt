@@ -54,6 +54,16 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun acceptsTrustedCaicaSubdomainsForPublicBranches() {
+        val html = """<ul><li><a href="https://post.caica.ru/rnkcdr/?lang=en">RNK Chart Collections</a></li></ul>"""
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertEquals(1, result.size)
+        assertEquals("https://post.caica.ru/rnkcdr/?lang=en", result.single().url)
+    }
+
+    @Test
     fun decodesHtmlEscapedQuerySeparators() {
         val html = """<ul><li><a href="/files/current.pdf?lang=en&amp;download=1">Current PDF</a></li></ul>"""
 
