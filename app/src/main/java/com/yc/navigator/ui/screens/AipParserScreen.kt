@@ -1,7 +1,6 @@
 package com.yc.navigator.ui.screens
 
 import android.graphics.Bitmap
-import android.text.Html
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -210,7 +209,14 @@ internal object AipMenuRepository {
     }
 
     private fun cleanTitle(value: String): String =
-        Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+        value.replace(Regex("(?is)<[^>]*>"), "")
+            .replace("&nbsp;", " ", ignoreCase = true)
+            .replace("&amp;", "&", ignoreCase = true)
+            .replace("&quot;", "\"", ignoreCase = true)
+            .replace("&#39;", "'", ignoreCase = true)
+            .replace("&lt;", "<", ignoreCase = true)
+            .replace("&gt;", ">", ignoreCase = true)
+            .trim()
 }
 
 @Composable
