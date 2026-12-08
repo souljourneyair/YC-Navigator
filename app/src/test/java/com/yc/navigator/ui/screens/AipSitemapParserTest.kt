@@ -91,6 +91,8 @@ class AipSitemapParserTest {
             <ul>
               <li><a href="/ANI_Official/Aip/?lang=en">Official AIP</a></li>
               <li><a href="/ANI_Official/dnldaip/?lang=en">AIRAC Amendments</a></li>
+              <li><a href="/person/?lang=en">Personal Folders</a></li>
+              <li><a href="/personal/?lang=en">Personal Documents</a></li>
               <li><a href="/public/notice/?lang=en">Public Notice</a></li>
             </ul>
         """.trimIndent()
@@ -100,6 +102,8 @@ class AipSitemapParserTest {
         assertEquals(1, result.size)
         assertEquals("Public Notice", result.single().title)
         assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/ANI_Official/Aip/?lang=en"))
+        assertTrue(isProtectedCaicaUrl("https://post.caica.ru/person/?lang=en"))
+        assertTrue(isProtectedCaicaUrl("https://post.caica.ru/personal/?lang=en"))
         assertTrue(!isProtectedCaicaUrl("https://post.caica.ru/rnkcdr/?lang=en"))
     }
 
