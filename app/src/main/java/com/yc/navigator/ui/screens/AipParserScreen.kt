@@ -124,17 +124,17 @@ private object AipMenuRepository {
     private fun parseMenu(source: String): List<AipMenuNode> {
         val roots = mutableListOf<MutableAipMenuNode>()
         val stack = mutableListOf<MutableAipMenuNode>()
-        val hasOpenCommand = Regex("""\\bOpenTab\\s*\\(""", RegexOption.IGNORE_CASE).containsMatchIn(source)
+        val hasOpenCommand = Regex("""\bOpenTab\s*\(""", RegexOption.IGNORE_CASE).containsMatchIn(source)
         var insideMenu = !hasOpenCommand
         var itemIndex = 0
 
         // Parse commands from the complete source, not line-by-line: the CAICA
         // legacy menu may contain several commands on one line or split arguments.
         val commandPattern = Regex(
-            """(?is)\\b(OpenTab|ClosTab)\\s*\\(\\s*\\)\\s*;|""" +
-                """\\bItemBegin\\s*\\(\\s*["']([^"']+)["']\\s*,\\s*["']([^"']*)["']\\s*,\\s*["']([^"']*)["']\\s*\\)\\s*;|""" +
-                """\\bItemLink\\s*\\(\\s*["']([^"']*)["']\\s*,\\s*["']([^"']*)["']\\s*\\)\\s*;|""" +
-                """\\bItemEnd\\s*\\(\\s*\\)\\s*;"""
+            """(?is)\b(OpenTab|ClosTab)\s*\(\s*\)\s*;|""" +
+                """\bItemBegin\s*\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
+                """\bItemLink\s*\(\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
+                """\bItemEnd\s*\(\s*\)\s*;"""
         )
 
         for (match in commandPattern.findAll(source)) {
