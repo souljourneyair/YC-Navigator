@@ -1,0 +1,531 @@
+package com.yc.navigator.ui.screens
+
+import android.graphics.Bitmap
+import android.text.Html
+import android.webkit.WebResourceRequest
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.rememberDrawerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.zIndex
+import com.yc.navigator.R
+import com.yc.navigator.ui.components.PdfPagesViewer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.File
+import java.io.InputStreamReader
+import java.net.HttpURLConnection
+import java.net.URL
+import java.nio.charset.Charset
+
+private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
+private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/index.htm"
+
+private data class AipMenuNode(
+    val key: String,
+    val title: String,
+    val url: String,
+    val children: List<AipMenuNode> = emptyList()
+)
+
+private class MutableAipMenuNode(
+    val key: String,
+    val title: String,
+    val url: String
+) {
+    val children = mutableListOf<MutableAipMenuNode>()
+
+    fun freeze(): AipMenuNode = AipMenuNode(
+        key = key,
+        title = title,
+        url = url,
+        children = children.map { it.freeze() }
+    )
+}
+
+private object AipMenuRepository {
+    fun load(languageTag: String): List<AipMenuNode> {
+        val menuFile = if (languageTag.startsWith("ru", ignoreCase = true)) {
+            "menurus.htm"
+        } else {
+            "menueng.htm"
+        }
+        val connection = (URL(AIP_BASE_URL + menuFile).openConnection() as HttpURLConnection).apply {
+            connectTimeout = 15_000
+            readTimeout = 25_000
+            requestMethod = "GET"
+            setRequestProperty("User-Agent", "YC-Navigator")
+        }
+        try {
+            connection.connect()
+            val charsetName = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE)
+                .find(connection.contentType.orEmpty())
+                ?.groupValues?.getOrNull(1)
+                ?.trim()
+                ?.trim('"')
+            val charset = runCatching {
+                Charset.forName(charsetName ?: "UTF-8")
+            }.getOrDefault(Charsets.UTF_8)
+            val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
+            return parseMenu(source)
+        } finally {
+            connection.disconnect()
+        }
+    }
+
+    private fun parseMenu(source: String): List<AipMenuNode> {
+        val roots = mutableListOf<MutableAipMenuNode>()
+        val stack = mutableListOf<MutableAipMenuNode>()
+        var insideMenu = source.lineSequence().none { it.trim().startsWith("OpenTab();") }
+        var itemIndex = 0
+
+        val beginPattern = Regex("""ItemBegin\("([^"]+)",\s*"([^"]*)",\s*"([^"]*)"\);""")
+        val linkPattern = Regex("""ItemLink\("([^"]*)",\s*"([^"]*)"\);""")
+
+        for (rawLine in source.lineSequence()) {
+            val line = rawLine.trim()
+            if (line.startsWith("OpenTab();")) {
+                insideMenu = true
+                continue
+            }
+            if (line.startsWith("ClosTab();")) break
+            if (!insideMenu) continue
+
+            if (line.startsWith("ItemBegin")) {
+                val match = beginPattern.find(line) ?: continue
+                val id = match.groupValues[1]
+                val href = match.groupValues[2]
+                val title = cleanTitle(match.groupValues[3])
+                val parentKey = stack.lastOrNull()?.key ?: "root"
+                val nodeKey = parentKey + "/" + id + "-" + itemIndex++
+                val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
+                if (stack.isEmpty()) roots += node else stack.last().children += node
+                stack += node
+                continue
+            }
+
+            if (line.startsWith("ItemEnd")) {
+                if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                continue
+            }
+
+            if (line.startsWith("ItemLink")) {
+                val match = linkPattern.find(line) ?: continue
+                val parent = stack.lastOrNull() ?: continue
+                val href = match.groupValues[1]
+                val title = cleanTitle(match.groupValues[2])
+                parent.children += MutableAipMenuNode(
+                    parent.key + "/link-" + parent.children.size,
+                    title,
+                    resolveAipUrl(href)
+                )
+            }
+        }
+
+        return roots.map { it.freeze() }
+    }
+
+    private fun cleanTitle(value: String): String =
+        Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+
+    private fun resolveAipUrl(path: String): String =
+        if (path.isBlank()) "" else URL(URL(AIP_BASE_URL), path).toString()
+}
+
+@Composable
+fun AipParserScreen(languageTag: String) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val drawerState = rememberDrawerState(DrawerValue.Closed)
+    val menuTitle = stringResource(R.string.aip_parser_menu)
+    val menuErrorText = stringResource(R.string.aip_parser_menu_error)
+    val pdfErrorText = stringResource(R.string.aip_parser_pdf_error)
+
+    var menuItems by remember { mutableStateOf<List<AipMenuNode>>(emptyList()) }
+    var menuLoading by remember { mutableStateOf(true) }
+    var menuError by remember { mutableStateOf<String?>(null) }
+    var expandedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var selectedTitle by rememberSaveable { mutableStateOf("AIP") }
+    var selectedUrl by rememberSaveable { mutableStateOf(AIP_HOME_URL) }
+    var pdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
+    var pdfFile by remember { mutableStateOf<File?>(null) }
+    var pdfLoading by remember { mutableStateOf(false) }
+    var pdfError by remember { mutableStateOf<String?>(null) }
+    var webLoading by remember { mutableStateOf(true) }
+    var webError by remember { mutableStateOf<String?>(null) }
+    var canGoBack by remember { mutableStateOf(false) }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    suspend fun loadMenu() {
+        menuLoading = true
+        menuError = null
+        runCatching {
+            withContext(Dispatchers.IO) { AipMenuRepository.load(languageTag) }
+        }.onSuccess { result ->
+            menuItems = result
+            expandedKeys = result.take(2).map { it.key }.toSet()
+            if (result.isEmpty()) menuError = menuErrorText
+        }.onFailure {
+            menuError = it.localizedMessage ?: menuErrorText
+        }
+        menuLoading = false
+    }
+
+    LaunchedEffect(languageTag) { loadMenu() }
+
+    LaunchedEffect(pdfUrl) {
+        val target = pdfUrl ?: return@LaunchedEffect
+        pdfLoading = true
+        pdfError = null
+        pdfFile = null
+        runCatching {
+            withContext(Dispatchers.IO) {
+                val file = File(context.cacheDir, "aip-${target.hashCode()}.pdf")
+                if (!file.exists() || file.length() == 0L) {
+                    val connection = (URL(target).openConnection() as HttpURLConnection).apply {
+                        connectTimeout = 20_000
+                        readTimeout = 45_000
+                        setRequestProperty("User-Agent", "YC-Navigator")
+                    }
+                    try {
+                        connection.connect()
+                        connection.inputStream.use { input ->
+                            file.outputStream().use { output -> input.copyTo(output) }
+                        }
+                    } finally {
+                        connection.disconnect()
+                    }
+                }
+                check(file.length() > 0L) { "Empty PDF response" }
+                file
+            }
+        }.onSuccess { pdfFile = it }
+            .onFailure { pdfError = it.localizedMessage ?: pdfErrorText }
+        pdfLoading = false
+    }
+
+    val onPdfRequested = rememberUpdatedState<(String) -> Unit> { url ->
+        selectedUrl = url
+        selectedTitle = url.substringAfterLast('/').substringBefore('?').ifBlank { "PDF" }
+        pdfUrl = url
+        webView?.stopLoading()
+    }
+    val onWebError = rememberUpdatedState<(String) -> Unit> { message ->
+        webError = message
+        webLoading = false
+    }
+    val onWebPageChanged = rememberUpdatedState<(Boolean) -> Unit> { value ->
+        canGoBack = value
+    }
+
+    BackHandler(enabled = drawerState.isOpen || pdfUrl != null || canGoBack) {
+        when {
+            drawerState.isOpen -> scope.launch { drawerState.close() }
+            pdfUrl != null -> {
+                pdfUrl = null
+                pdfFile = null
+                pdfError = null
+            }
+            canGoBack -> webView?.goBack()
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            webView?.stopLoading()
+            webView?.destroy()
+            webView = null
+        }
+    }
+
+    ModalNavigationDrawer(
+        drawerState = drawerState,
+        drawerContent = {
+            ModalDrawerSheet {
+                Column(
+                    modifier = Modifier
+                        .width(320.dp)
+                        .fillMaxHeight()
+                        .padding(horizontal = 12.dp)
+                ) {
+                    Text(
+                        text = menuTitle,
+                        style = MaterialTheme.typography.titleLarge,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 18.dp)
+                    )
+                    androidx.compose.material3.HorizontalDivider()
+                    when {
+                        menuLoading -> Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator()
+                        }
+                        menuError != null -> Column(
+                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Text(menuError ?: menuErrorText, color = MaterialTheme.colorScheme.error)
+                            TextButton(onClick = { scope.launch { loadMenu() } }) {
+                                Text(stringResource(R.string.action_retry))
+                            }
+                        }
+                        else -> Column(
+                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                        ) {
+                            AipMenuTree(
+                                nodes = menuItems,
+                                level = 0,
+                                expandedKeys = expandedKeys,
+                                selectedUrl = selectedUrl,
+                                onToggle = { key ->
+                                    expandedKeys = if (key in expandedKeys) expandedKeys - key
+                                    else expandedKeys + key
+                                },
+                                onSelect = { node ->
+                                    selectedTitle = node.title
+                                    if (node.url.endsWith(".pdf", ignoreCase = true)) {
+                                        pdfUrl = node.url
+                                    } else if (node.url.isNotBlank()) {
+                                        pdfUrl = null
+                                        pdfFile = null
+                                        selectedUrl = node.url
+                                        webError = null
+                                        webLoading = true
+                                        webView?.loadUrl(node.url)
+                                    }
+                                    scope.launch { drawerState.close() }
+                                }
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    ) {
+        Column(Modifier.fillMaxSize()) {
+            Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                        Icon(Icons.Filled.Menu, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text(stringResource(R.string.aip_parser_menu))
+                    }
+                    Text(
+                        text = selectedTitle,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f).padding(start = 8.dp)
+                    )
+                }
+            }
+
+            Box(Modifier.fillMaxSize()) {
+                when {
+                    pdfUrl != null && pdfLoading -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        CircularProgressIndicator()
+                    }
+                    pdfUrl != null && pdfError != null -> Column(
+                        Modifier.fillMaxSize().padding(20.dp),
+                        verticalArrangement = Arrangement.Center,
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        Text(pdfError ?: pdfErrorText, color = MaterialTheme.colorScheme.error)
+                        TextButton(onClick = { pdfUrl = null; pdfError = null }) {
+                            Text(stringResource(R.string.action_back))
+                        }
+                    }
+                    pdfUrl != null && pdfFile != null -> PdfPagesViewer(
+                        file = pdfFile!!,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    else -> {
+                        AndroidView(
+                            modifier = Modifier.fillMaxSize(),
+                            factory = { viewContext ->
+                                WebView(viewContext).apply {
+                                    settings.javaScriptEnabled = true
+                                    settings.domStorageEnabled = true
+                                    settings.builtInZoomControls = true
+                                    settings.displayZoomControls = false
+                                    settings.useWideViewPort = true
+                                    settings.loadWithOverviewMode = true
+                                    webViewClient = object : WebViewClient() {
+                                        override fun shouldOverrideUrlLoading(
+                                            view: WebView?,
+                                            request: WebResourceRequest?
+                                        ): Boolean {
+                                            val uri = request?.url ?: return false
+                                            val target = uri.toString()
+                                            if (uri.path?.endsWith(".pdf", ignoreCase = true) == true) {
+                                                onPdfRequested.value(target)
+                                                return true
+                                            }
+                                            return !uri.host.orEmpty().endsWith("caica.ru", ignoreCase = true)
+                                        }
+
+                                        override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
+                                            webLoading = true
+                                            webError = null
+                                        }
+
+                                        override fun onPageFinished(view: WebView?, url: String?) {
+                                            webLoading = false
+                                            onWebPageChanged.value(view?.canGoBack() == true)
+                                        }
+
+                                        override fun onReceivedError(
+                                            view: WebView?,
+                                            request: WebResourceRequest?,
+                                            error: android.webkit.WebResourceError?
+                                        ) {
+                                            if (request?.isForMainFrame == true) {
+                                                onWebError.value(error?.description?.toString() ?: "Page load failed")
+                                            }
+                                        }
+                                    }
+                                    webView = this
+                                    loadUrl(selectedUrl)
+                                }
+                            },
+                            update = { view ->
+                                if (pdfUrl == null && view.url != selectedUrl) {
+                                    view.loadUrl(selectedUrl)
+                                }
+                            }
+                        )
+                        if (webLoading) {
+                            Box(
+                                Modifier.fillMaxWidth().padding(12.dp).zIndex(1f),
+                                contentAlignment = Alignment.TopCenter
+                            ) {
+                                CircularProgressIndicator(modifier = Modifier.size(24.dp), strokeWidth = 2.dp)
+                            }
+                        }
+                        if (webError != null) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.96f),
+                                modifier = Modifier.align(Alignment.Center).padding(20.dp)
+                            ) {
+                                Text(
+                                    text = webError ?: "",
+                                    color = MaterialTheme.colorScheme.error,
+                                    modifier = Modifier.padding(16.dp),
+                                    textAlign = TextAlign.Center
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AipMenuTree(
+    nodes: List<AipMenuNode>,
+    level: Int,
+    expandedKeys: Set<String>,
+    selectedUrl: String,
+    onToggle: (String) -> Unit,
+    onSelect: (AipMenuNode) -> Unit
+) {
+    nodes.forEach { node ->
+        val expanded = node.key in expandedKeys
+        val hasChildren = node.children.isNotEmpty()
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(start = (level * 12).dp)
+                .clickable {
+                    if (node.url.isNotBlank()) onSelect(node)
+                    else if (hasChildren) onToggle(node.key)
+                }
+                .padding(vertical = 2.dp, horizontal = 4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = node.title,
+                modifier = Modifier.weight(1f).padding(vertical = 8.dp, horizontal = 6.dp),
+                style = MaterialTheme.typography.bodyMedium,
+                color = if (node.url == selectedUrl) MaterialTheme.colorScheme.primary
+                else MaterialTheme.colorScheme.onSurface,
+                fontWeight = if (node.url == selectedUrl) FontWeight.SemiBold else FontWeight.Normal
+            )
+            if (hasChildren) {
+                IconButton(onClick = { onToggle(node.key) }) {
+                    Icon(
+                        imageVector = if (expanded) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
+                        contentDescription = null
+                    )
+                }
+            }
+        }
+        if (expanded && hasChildren) {
+            AipMenuTree(
+                nodes = node.children,
+                level = level + 1,
+                expandedKeys = expandedKeys,
+                selectedUrl = selectedUrl,
+                onToggle = onToggle,
+                onSelect = onSelect
+            )
+        }
+    }
+}
