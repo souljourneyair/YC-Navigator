@@ -83,7 +83,7 @@ private fun isValidPdf(file: File): Boolean {
     }.getOrDefault(false)
 }
 
-private data class AipMenuNode(
+internal data class AipMenuNode(
     val key: String,
     val title: String,
     val url: String,
