@@ -106,7 +106,7 @@ private class MutableAipMenuNode(
     )
 }
 
-private object AipMenuRepository {
+internal object AipMenuRepository {
     fun load(): List<AipMenuNode> {
         // Use CAICA's current English sitemap instead of the legacy frameset menu.
         val connection = (URL(AIP_SITEMAP_URL).openConnection() as HttpURLConnection).apply {
@@ -136,7 +136,7 @@ private object AipMenuRepository {
         }
     }
 
-    private fun parseSitemap(source: String): List<AipMenuNode> {
+    internal fun parseSitemap(source: String): List<AipMenuNode> {
         val roots = mutableListOf<MutableAipMenuNode>()
         val stack = mutableListOf<MutableAipMenuNode>()
         val seenUrls = mutableSetOf<String>()
