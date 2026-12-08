@@ -252,41 +252,60 @@ fun AipParserScreen() {
                     file.delete()
                     val temporaryFile = File(context.cacheDir, "aip-$cacheKey.pdf.part")
                     temporaryFile.delete()
-                    val connection = (URL(target).openConnection() as HttpURLConnection).apply {
-                        connectTimeout = 20_000
-                        readTimeout = 45_000
-                        instanceFollowRedirects = true
-                        setRequestProperty("User-Agent", "YC-Navigator")
-                        if (!sessionCookie.isNullOrBlank()) setRequestProperty("Cookie", sessionCookie)
-                    }
+                    var currentUrl = URL(target)
+                    var redirectCount = 0
                     try {
-                        connection.connect()
-                        check(connection.responseCode in 200..299) {
-                            "Server returned HTTP ${connection.responseCode}"
-                        }
-                        check(isTrustedCaicaHost(connection.url.host)) {
-                            "PDF download redirected outside the CAICA domain"
-                        }
-                        connection.inputStream.use { input ->
-                            temporaryFile.outputStream().buffered().use { output ->
-                                val header = ByteArray(5)
-                                var offset = 0
-                                while (offset < header.size) {
-                                    val count = input.read(header, offset, header.size - offset)
-                                    if (count < 0) break
-                                    offset += count
+                        while (true) {
+                            check(currentUrl.protocol.equals("https", ignoreCase = true) &&
+                                isTrustedCaicaHost(currentUrl.host)) {
+                                "PDF URL or redirect is outside the trusted CAICA HTTPS domain"
+                            }
+                            val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+                                connectTimeout = 20_000
+                                readTimeout = 45_000
+                                instanceFollowRedirects = false
+                                setRequestProperty("User-Agent", "YC-Navigator")
+                                // Never forward a session cookie to an untrusted redirect target.
+                                val cookie = runCatching {
+                                    CookieManager.getInstance().getCookie(currentUrl.toString())
+                                }.getOrNull()
+                                if (!cookie.isNullOrBlank()) setRequestProperty("Cookie", cookie)
+                            }
+                            try {
+                                connection.connect()
+                                val status = connection.responseCode
+                                if (status in 300..399) {
+                                    check(redirectCount++ < 5) { "Too many PDF redirects" }
+                                    val location = connection.getHeaderField("Location")
+                                        ?: error("PDF redirect did not provide a destination")
+                                    currentUrl = URL(currentUrl, location)
+                                    continue
                                 }
-                                check(offset == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
-                                    "The server response is not a valid PDF"
+                                check(status in 200..299) { "Server returned HTTP $status" }
+                                connection.inputStream.use { input ->
+                                    temporaryFile.outputStream().buffered().use { output ->
+                                        val header = ByteArray(5)
+                                        var offset = 0
+                                        while (offset < header.size) {
+                                            val count = input.read(header, offset, header.size - offset)
+                                            if (count < 0) break
+                                            offset += count
+                                        }
+                                        check(offset == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+                                            "The server response is not a valid PDF"
+                                        }
+                                        output.write(header)
+                                        input.copyTo(output)
+                                    }
                                 }
-                                output.write(header)
-                                input.copyTo(output)
+                                break
+                            } finally {
+                                connection.disconnect()
                             }
                         }
                         check(temporaryFile.length() > 5L) { "Empty PDF response" }
                         check(temporaryFile.renameTo(file)) { "Could not save the downloaded PDF" }
                     } finally {
-                        connection.disconnect()
                         temporaryFile.delete()
                     }
                 }
