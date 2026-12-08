@@ -1,0 +1,55 @@
+package com.yc.navigator.ui.screens
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class AipSitemapParserTest {
+    @Test
+    fun parsesNestedSitemapItems() {
+        val html = """
+            <ul>
+              <li><a href="/products/?lang=en">Products</a>
+                <ul>
+                  <li><a href="/rnkcdr/?lang=en">RNK Chart Collections</a></li>
+                </ul>
+              </li>
+            </ul>
+        """.trimIndent()
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertEquals(1, result.size)
+        assertEquals("Products", result[0].title)
+        assertEquals("https://aip.caica.ru/products/?lang=en", result[0].url)
+        assertEquals(1, result[0].children.size)
+        assertEquals("RNK Chart Collections", result[0].children[0].title)
+        assertEquals("https://aip.caica.ru/rnkcdr/?lang=en", result[0].children[0].url)
+    }
+
+    @Test
+    fun ignoresExternalAndNonHttpsLinks() {
+        val html = """
+            <ul>
+              <li><a href="https://example.com/outside">External</a></li>
+              <li><a href="http://aip.caica.ru/insecure">Insecure</a></li>
+              <li><a href="javascript:void(0)">Script</a></li>
+              <li><a href="/public/?lang=en">Public</a></li>
+            </ul>
+        """.trimIndent()
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertEquals(1, result.size)
+        assertEquals("Public", result[0].title)
+    }
+
+    @Test
+    fun preservesPdfQueryParameters() {
+        val html = """<ul><li><a href="/files/current.pdf?download=1">Current PDF</a></li></ul>"""
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertTrue(result.single().url.endsWith("/files/current.pdf?download=1"))
+    }
+}
