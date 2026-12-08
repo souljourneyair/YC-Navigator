@@ -190,7 +190,7 @@ internal object AipMenuRepository {
                 """(?is)\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))"""
             ).find(attributes)?.let {
                 it.groupValues.drop(1).firstOrNull { value -> value.isNotEmpty() }.orEmpty()
-            }.orEmpty()
+            }.orEmpty().replace("&amp;", "&", ignoreCase = true)
             if (href.isBlank() || href.startsWith("#") ||
                 href.startsWith("javascript:", true) || href.startsWith("mailto:", true)) continue
 
