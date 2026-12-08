@@ -425,6 +425,7 @@ fun AipParserScreen(languageTag: String) {
 
                                         override fun onPageFinished(view: WebView?, url: String?) {
                                             webLoading = false
+                                            if (url != null && pdfUrl == null) selectedUrl = url
                                             onWebPageChanged.value(view?.canGoBack() == true)
                                         }
 
