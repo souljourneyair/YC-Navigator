@@ -74,6 +74,8 @@ private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
     "/rnkcdr/",
     "/dnlddb_map/",
     "/dnlddb_mvl/",
+    "/dnlddbch/",
+    "/dnlddb_r/",
     "/operrnc/"
 )
 
