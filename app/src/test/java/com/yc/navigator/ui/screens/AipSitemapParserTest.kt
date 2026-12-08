@@ -84,13 +84,36 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun excludesRegisteredOnlyOfficialInformationFolders() {
+        val html = """
+            <ul>
+              <li><a href="/ANI_Official/Aip/?lang=en">Official AIP</a></li>
+              <li><a href="/ANI_Official/dnldaip/?lang=en">AIRAC Amendments</a></li>
+              <li><a href="/public/notice/?lang=en">Public Notice</a></li>
+            </ul>
+        """.trimIndent()
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertEquals(1, result.size)
+        assertEquals("Public Notice", result.single().title)
+        assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/ANI_Official/Aip/?lang=en"))
+        assertTrue(!isProtectedCaicaUrl("https://post.caica.ru/rnkcdr/?lang=en"))
+    }
+
+    @Test
     fun detectsPdfDownloadsByMimeTypeOrContentDisposition() {
         assertTrue(isPdfDownload("https://post.caica.ru/download?id=123", "application/pdf"))
+        assertTrue(isPdfDownload("https://post.caica.ru/download?id=123", "application/x-pdf"))
         assertTrue(isPdfDownload(
             "https://post.caica.ru/download?id=123",
             contentDisposition = "attachment; filename=\"chart.pdf\""
         ))
         assertTrue(isPdfDownload("https://post.caica.ru/files/chart.pdf?download=1"))
+        assertTrue(isPdfDownload(null, "application/pdf"))
+        assertTrue(!isPdfDownload(
+            "https://aip.caica.ru/ANI_Official/Aip/aip/enr/enr1/enr1.1.pdf"
+        ))
     }
 
     @Test
