@@ -66,8 +66,9 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
 
-private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
-private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/html/eng.htm"
+private const val AIP_BASE_URL = "https://aip.caica.ru/"
+private const val AIP_SITEMAP_URL = "https://aip.caica.ru/map_sait/?lang=en"
+private const val AIP_HOME_URL = "https://aip.caica.ru/DocAni/?lang=en"
 
 private fun isTrustedCaicaHost(host: String): Boolean =
     host.equals("caica.ru", ignoreCase = true) ||
@@ -92,8 +93,8 @@ private data class AipMenuNode(
 
 private class MutableAipMenuNode(
     val key: String,
-    val title: String,
-    val url: String
+    var title: String,
+    var url: String
 ) {
     val children = mutableListOf<MutableAipMenuNode>()
 
@@ -107,16 +108,19 @@ private class MutableAipMenuNode(
 
 private object AipMenuRepository {
     fun load(): List<AipMenuNode> {
-        // Keep AIP Parser on CAICA's English navigation regardless of the
-        // language selected for the rest of YC Navigator.
-        val connection = (URL(AIP_BASE_URL + "menueng.htm").openConnection() as HttpURLConnection).apply {
+        // Use CAICA's current English sitemap instead of the legacy frameset menu.
+        val connection = (URL(AIP_SITEMAP_URL).openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 25_000
             requestMethod = "GET"
+            instanceFollowRedirects = true
             setRequestProperty("User-Agent", "YC-Navigator")
         }
         try {
             connection.connect()
+            check(connection.responseCode in 200..299) {
+                "CAICA sitemap returned HTTP " + connection.responseCode
+            }
             val charsetName = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE)
                 .find(connection.contentType.orEmpty())
                 ?.groupValues?.getOrNull(1)
@@ -126,70 +130,87 @@ private object AipMenuRepository {
                 Charset.forName(charsetName ?: "UTF-8")
             }.getOrDefault(Charsets.UTF_8)
             val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
-            return parseMenu(source)
+            return parseSitemap(source)
         } finally {
             connection.disconnect()
         }
     }
 
-    private fun parseMenu(source: String): List<AipMenuNode> {
+    private fun parseSitemap(source: String): List<AipMenuNode> {
         val roots = mutableListOf<MutableAipMenuNode>()
         val stack = mutableListOf<MutableAipMenuNode>()
-        val hasOpenCommand = Regex("""\bOpenTab\s*\(""", RegexOption.IGNORE_CASE).containsMatchIn(source)
-        var insideMenu = !hasOpenCommand
-        var itemIndex = 0
-
-        // Parse commands from the complete source, not line-by-line: the CAICA
-        // legacy menu may contain several commands on one line or split arguments.
-        val commandPattern = Regex(
-            """(?is)\b(OpenTab|ClosTab)\s*\(\s*\)\s*;|""" +
-                """\bItemBegin\s*\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
-                """\bItemLink\s*\(\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
-                """\b(ItemEnd)\s*\(\s*\)\s*;"""
+        val seenUrls = mutableSetOf<String>()
+        var index = 0
+        val tokens = Regex(
+            """(?is)<\s*(/?)\s*li\b[^>]*>|<\s*a\b([^>]*)>(.*?)</\s*a\s*>"""
         )
 
-        for (match in commandPattern.findAll(source)) {
-            when {
-                match.groupValues[1].equals("OpenTab", ignoreCase = true) -> {
-                    insideMenu = true
-                }
-                match.groupValues[1].equals("ClosTab", ignoreCase = true) -> {
-                    break
-                }
-                match.groupValues[2].isNotEmpty() -> {
-                    if (!insideMenu) continue
-                    val id = match.groupValues[2]
-                    val href = match.groupValues[3]
-                    val title = cleanTitle(match.groupValues[4])
-                    val parentKey = stack.lastOrNull()?.key ?: "root"
-                    val nodeKey = parentKey + "/" + id + "-" + itemIndex++
-                    val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
-                    if (stack.isEmpty()) roots += node else stack.last().children += node
+        for (match in tokens.findAll(source)) {
+            val liClosing = match.groupValues[1] == "/"
+            val attributes = match.groupValues[2]
+            val anchorText = match.groupValues[3]
+
+            if (attributes.isEmpty() && anchorText.isEmpty()) {
+                if (liClosing && stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                else if (!liClosing) {
+                    val parent = stack.lastOrNull()
+                    val node = MutableAipMenuNode(
+                        key = (parent?.key ?: "root") + "/item-" + index++,
+                        title = "",
+                        url = ""
+                    )
+                    if (parent == null) roots += node else parent.children += node
                     stack += node
                 }
-                match.groups[5] != null -> {
-                    if (!insideMenu) continue
-                    val href = match.groupValues[5]
-                    val title = cleanTitle(match.groupValues[6])
-                    val parent = stack.lastOrNull()
-                    val nodeKey = (parent?.key ?: "root") + "/link-" + itemIndex++
-                    val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
-                    if (parent == null) roots += node else parent.children += node
-                }
-                match.groupValues[7].equals("ItemEnd", ignoreCase = true) -> {
-                    if (insideMenu && stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
-                }
+                continue
+            }
+
+            val href = Regex(
+                """(?is)\bhref\s*=\s*(?:"([^"]*)"|\'([^\']*)\'|([^\s>]+))"""
+            ).find(attributes)?.let {
+                it.groupValues.drop(1).firstOrNull { value -> value.isNotEmpty() }.orEmpty()
+            }.orEmpty()
+            if (href.isBlank() || href.startsWith("#") ||
+                href.startsWith("javascript:", true) || href.startsWith("mailto:", true)) continue
+
+            val resolved = runCatching { URL(URL(AIP_SITEMAP_URL), href).toString() }.getOrNull() ?: continue
+            val uri = runCatching { URL(resolved) }.getOrNull() ?: continue
+            if (!uri.protocol.equals("https", true) || !isTrustedCaicaHost(uri.host)) continue
+            if (!seenUrls.add(resolved)) continue
+
+            val title = cleanTitle(anchorText)
+            if (title.isBlank()) continue
+            val parent = stack.lastOrNull()
+            if (parent != null && parent.title.isBlank()) {
+                parent.title = title
+                parent.url = resolved
+            } else {
+                val node = MutableAipMenuNode(
+                    key = (parent?.key ?: "root") + "/link-" + index++,
+                    title = title,
+                    url = resolved
+                )
+                if (parent == null) roots += node else parent.children += node
             }
         }
 
-        return roots.map { it.freeze() }
+        fun freezeVisible(node: MutableAipMenuNode): AipMenuNode? {
+            val children = node.children.mapNotNull(::freezeVisible)
+            val title = cleanTitle(node.title)
+            if (title.isBlank() && children.isEmpty()) return null
+            return AipMenuNode(
+                key = node.key,
+                title = title.ifBlank { "Section" },
+                url = node.url,
+                children = children
+            )
+        }
+
+        return roots.mapNotNull(::freezeVisible)
     }
 
     private fun cleanTitle(value: String): String =
         Html.fromHtml(value, Html.FROM_HTML_MODE_LEGACY).toString().trim()
-
-    private fun resolveAipUrl(path: String): String =
-        if (path.isBlank()) "" else URL(URL(AIP_BASE_URL), path).toString()
 }
 
 @Composable
