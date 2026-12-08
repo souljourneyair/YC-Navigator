@@ -92,13 +92,10 @@ private class MutableAipMenuNode(
 }
 
 private object AipMenuRepository {
-    fun load(languageTag: String): List<AipMenuNode> {
-        val menuFile = if (languageTag.startsWith("ru", ignoreCase = true)) {
-            "menurus.htm"
-        } else {
-            "menueng.htm"
-        }
-        val connection = (URL(AIP_BASE_URL + menuFile).openConnection() as HttpURLConnection).apply {
+    fun load(): List<AipMenuNode> {
+        // Keep AIP Parser on CAICA's English navigation regardless of the
+        // language selected for the rest of YC Navigator.
+        val connection = (URL(AIP_BASE_URL + "menueng.htm").openConnection() as HttpURLConnection).apply {
             connectTimeout = 15_000
             readTimeout = 25_000
             requestMethod = "GET"
@@ -182,7 +179,7 @@ private object AipMenuRepository {
 }
 
 @Composable
-fun AipParserScreen(languageTag: String) {
+fun AipParserScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
@@ -209,7 +206,7 @@ fun AipParserScreen(languageTag: String) {
         menuLoading = true
         menuError = null
         runCatching {
-            withContext(Dispatchers.IO) { AipMenuRepository.load(languageTag) }
+            withContext(Dispatchers.IO) { AipMenuRepository.load() }
         }.onSuccess { result ->
             menuItems = result
             expandedKeys = result.take(2).map { it.key }.toSet()
@@ -220,7 +217,7 @@ fun AipParserScreen(languageTag: String) {
         menuLoading = false
     }
 
-    LaunchedEffect(languageTag) { loadMenu() }
+    LaunchedEffect(Unit) { loadMenu() }
 
     LaunchedEffect(pdfUrl) {
         val target = pdfUrl ?: return@LaunchedEffect
@@ -431,7 +428,7 @@ fun AipParserScreen(languageTag: String) {
                                         }
 
                                         override fun onReceivedError(
-                                            view: WebView?,
+                                            view: WebView?, 
                                             request: WebResourceRequest?,
                                             error: android.webkit.WebResourceError?
                                         ) {
