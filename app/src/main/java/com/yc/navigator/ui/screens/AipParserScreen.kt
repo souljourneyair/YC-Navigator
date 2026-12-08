@@ -189,7 +189,7 @@ internal object AipMenuRepository {
                     Charset.forName(charsetName ?: "UTF-8")
                 }.getOrDefault(Charsets.UTF_8)
                 val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
-                return parseSitemap(source, sitemapUrl)
+                return parseSitemap(source, currentUrl.toString())
             } finally {
                 connection.disconnect()
             }
