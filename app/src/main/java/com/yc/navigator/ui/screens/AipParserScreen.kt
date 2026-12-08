@@ -81,11 +81,13 @@ private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
 
 internal fun isProtectedCaicaUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
-    val uri = runCatching { URL(url) }.getOrNull() ?: return false
-    if (!isTrustedCaicaHost(uri.host)) return false
+    // URI.path decodes percent-encoded path characters; normalize() also
+    // resolves literal dot segments before checking protected folder names.
+    val uri = runCatching { java.net.URI(url).normalize() }.getOrNull() ?: return false
+    if (!isTrustedCaicaHost(uri.host.orEmpty())) return false
     // Official AIP folders require registration; personal folders require
     // an assigned folder number and are not anonymous public resources.
-    return uri.path.split('/').any { segment ->
+    return uri.path.orEmpty().split('/').any { segment ->
         segment.equals("ANI_Official", ignoreCase = true) ||
             segment.equals("person", ignoreCase = true) ||
             segment.equals("personal", ignoreCase = true)
@@ -348,6 +350,7 @@ fun AipParserScreen() {
     var webError by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    val previousCookieAcceptance = remember { mutableStateOf<Boolean?>(null) }
 
     suspend fun loadMenu() {
         menuLoading = true
@@ -477,6 +480,7 @@ fun AipParserScreen() {
 
     DisposableEffect(Unit) {
         onDispose {
+            previousCookieAcceptance.value?.let { android.webkit.CookieManager.getInstance().setAcceptCookie(it) }
             webView?.stopLoading()
             webView?.destroy()
             webView = null
@@ -596,6 +600,9 @@ fun AipParserScreen() {
                             modifier = Modifier.fillMaxSize(),
                             factory = { viewContext ->
                                 WebView(viewContext).apply {
+                                    // This browser is strictly anonymous: do not accept or send
+                                    // site cookies, including cookies that could represent a session.
+                                    val cookieManager = android.webkit.CookieManager.getInstance()
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
                                     settings.builtInZoomControls = true
@@ -666,6 +673,13 @@ fun AipParserScreen() {
                                         }
                                     }
                                     webView = this
+                                    // Cookie acceptance is process-wide in Android WebView; remember
+                                    // the previous setting and restore it when this screen is disposed.
+                                    if (previousCookieAcceptance.value == null) {
+                                        previousCookieAcceptance.value = cookieManager.acceptCookie()
+                                    }
+                                    cookieManager.setAcceptCookie(false)
+                                    cookieManager.setAcceptThirdPartyCookies(this, false)
                                     loadUrl(selectedUrl)
                                 }
                             },
