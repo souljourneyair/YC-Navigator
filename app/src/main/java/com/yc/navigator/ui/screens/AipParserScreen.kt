@@ -77,15 +77,24 @@ private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
     "/operrnc/"
 )
 
+internal fun isProtectedCaicaUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = runCatching { URL(url) }.getOrNull() ?: return false
+    if (!isTrustedCaicaHost(uri.host)) return false
+    return uri.path.split('/').any { it.equals("ANI_Official", ignoreCase = true) }
+}
+
 internal fun isPdfDownload(
     url: String?,
     mimeType: String? = null,
     contentDisposition: String? = null
 ): Boolean {
-    if (url.isNullOrBlank()) return false
-    val path = runCatching { URL(url).path }.getOrDefault(url.substringBefore('?'))
+    if (isProtectedCaicaUrl(url)) return false
+    val path = url?.takeIf { it.isNotBlank() }?.let {
+        runCatching { URL(it).path }.getOrDefault(it.substringBefore('?'))
+    }.orEmpty()
     return path.endsWith(".pdf", ignoreCase = true) ||
-        mimeType.orEmpty().contains("application/pdf", ignoreCase = true) ||
+        mimeType.orEmpty().contains("pdf", ignoreCase = true) ||
         contentDisposition.orEmpty().contains(".pdf", ignoreCase = true)
 }
 
@@ -260,6 +269,9 @@ internal object AipMenuRepository {
             val resolved = runCatching { URL(URL(baseUrl), href).toString() }.getOrNull() ?: continue
             val uri = runCatching { URL(resolved) }.getOrNull() ?: continue
             if (!uri.protocol.equals("https", true) || !isTrustedCaicaHost(uri.host)) continue
+            // CAICA explicitly marks Official Aeronautical Information folders
+            // as registered-user-only. Never put those links in the public tree.
+            if (isProtectedCaicaUrl(resolved)) continue
             if (!seenUrls.add(resolved)) continue
 
             val title = cleanTitle(anchorText)
@@ -587,7 +599,8 @@ fun AipParserScreen() {
                                         ): Boolean {
                                             val uri = request?.url ?: return false
                                             if (!uri.scheme.equals("https", ignoreCase = true) ||
-                                                !isTrustedCaicaHost(uri.host.orEmpty())) {
+                                                !isTrustedCaicaHost(uri.host.orEmpty()) ||
+                                                isProtectedCaicaUrl(uri.toString())) {
                                                 return true
                                             }
                                             val target = uri.toString()
