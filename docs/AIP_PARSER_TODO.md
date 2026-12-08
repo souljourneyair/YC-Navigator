@@ -174,11 +174,15 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 Для расширения охвата используется отдельная английская карта сайта `https://post.caica.ru/map_sait/?lang=en`. Из неё в ветку `Additional Public CAICA Resources` выбираются только подтверждённые публичные каталоги:
 - `https://post.caica.ru/rnkcdr/?lang=en` — Conditional Routes (CDR) on RNK Series R.
-- `https://post.caica.ru/dnlddb_map/?lang=en` — Bulletin of changes of data base.
+- `https://post.caica.ru/dnlddb_map/?lang=en` — Bulletin of changes to local airway overview charts.
 - `https://post.caica.ru/dnlddb_mvl/?lang=en` — Bulletin of changes of RNK for local airways.
+- `https://post.caica.ru/dnlddbch/?lang=en` — Bulletin of DB changes.
+- `https://post.caica.ru/dnlddb_r/?lang=en` — Bulletin of changes to RNK Series R.
 - `https://post.caica.ru/OperRNC/?lang=en` — Operational changes to RNK.
 
 Вторичная карта необязательна: если она недоступна, основное дерево AIP всё равно загружается. Закрытые персональные папки не включаются в дополнительную ветку. Открытие папок и PDF внутри этих каталогов ещё требуется проверить на Android.
 
 
 - **2026-12-09** — Повторно проверены оба workflow GitHub Actions для коммита `b1c6ea6`: Android build и Android update-system checks завершились успешно; unit tests и сборки APK прошли. Дополнительная ревизия выявила, что основная карта сайта могла показывать ветки `/ANI_Official/`, хотя CAICA явно помечает Official Aeronautical Information как доступные только зарегистрированным пользователям. Эти URL теперь исключаются из дерева, а переходы на них блокируются. Определение PDF расширено на MIME-типы с `pdf` (включая `application/x-pdf`) и корректно работает даже при пустом URL. Добавлены тесты; CI для новых коммитов ожидается.
+
+- **2026-12-09** — По дополнительной проверке CAICA уточнено назначение публичных каталогов и расширен allowlist: добавлены отдельные открытые разделы бюллетеней изменений БД (`/dnlddbch/`) и РНК серии R (`/dnlddb_r/`); `/dnlddb_map/` уточнён как бюллетень изменений обзорных карт МВЛ. Индекс CAICA показывает открытые PDF-файлы в этих каталогах и в `/dnlddb_mvl/`, `/OperRNC/`; Android-проверка скачивания всё ещё требуется.
