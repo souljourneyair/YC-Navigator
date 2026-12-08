@@ -32,6 +32,7 @@ import com.yc.navigator.R
 
 @Composable
 fun MenuScreen(
+    onAipParser: () -> Unit,
     onConversions: () -> Unit,
     onCentering: () -> Unit,
     onHelp: () -> Unit,
@@ -57,6 +58,12 @@ fun MenuScreen(
         )
         Spacer(Modifier.height(18.dp))
 
+        MenuRow(
+            title = stringResource(R.string.menu_aip_parser),
+            subtitle = stringResource(R.string.menu_aip_parser_hint),
+            onClick = onAipParser
+        )
+        Spacer(Modifier.height(10.dp))
         MenuRow(
             title = stringResource(R.string.menu_conversions),
             subtitle = stringResource(R.string.menu_conversions_hint),
