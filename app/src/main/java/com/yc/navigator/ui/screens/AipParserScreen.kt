@@ -85,7 +85,6 @@ internal fun isProtectedCaicaUrl(url: String?): Boolean {
     if (!isTrustedCaicaHost(uri.host)) return false
     // Official AIP folders require registration; personal folders require
     // an assigned folder number and are not anonymous public resources.
-    val protectedSegments = setOf("ANI_Official", "person", "personal")
     return uri.path.split('/').any { segment ->
         segment.equals("ANI_Official", ignoreCase = true) ||
             segment.equals("person", ignoreCase = true) ||
