@@ -134,7 +134,7 @@ private object AipMenuRepository {
             """(?is)\b(OpenTab|ClosTab)\s*\(\s*\)\s*;|""" +
                 """\bItemBegin\s*\(\s*["']([^"']+)["']\s*,\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
                 """\bItemLink\s*\(\s*["']([^"']*)["']\s*,\s*["']([^"']*)["']\s*\)\s*;|""" +
-                """\bItemEnd\s*\(\s*\)\s*;"""
+                """\b(ItemEnd)\s*\(\s*\)\s*;"""
         )
 
         for (match in commandPattern.findAll(source)) {
