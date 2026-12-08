@@ -156,7 +156,7 @@ private object AipMenuRepository {
                     if (stack.isEmpty()) roots += node else stack.last().children += node
                     stack += node
                 }
-                match.groupValues[5].isNotEmpty() -> {
+                match.groups[5] != null -> {
                     if (!insideMenu) continue
                     val href = match.groupValues[5]
                     val title = cleanTitle(match.groupValues[6])
@@ -165,7 +165,7 @@ private object AipMenuRepository {
                     val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
                     if (parent == null) roots += node else parent.children += node
                 }
-                else -> {
+                match.groupValues[7].equals("ItemEnd", ignoreCase = true) -> {
                     if (insideMenu && stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
                 }
             }
