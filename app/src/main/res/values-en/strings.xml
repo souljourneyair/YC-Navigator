@@ -11,6 +11,11 @@
     <string name="nav_settings">Settings</string>
     <string name="menu_conversions">Conversions</string>
     <string name="menu_centering">Weight and balance</string>
+    <string name="menu_aip_parser">AIP Parser</string>
+    <string name="menu_aip_parser_hint">Browse the AIP publication and CAICA documents</string>
+    <string name="aip_parser_menu">Menu</string>
+    <string name="aip_parser_menu_error">Could not load the AIP navigation structure</string>
+    <string name="aip_parser_pdf_error">Could not load the PDF</string>
     <string name="menu_conversions_hint">Unit and quantity conversion</string>
     <string name="menu_centering_hint">Aircraft weight and balance calculation</string>
     <string name="menu_help_hint">Field designations and calculations</string>
