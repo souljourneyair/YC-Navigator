@@ -67,7 +67,7 @@ import java.net.URL
 import java.nio.charset.Charset
 
 private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
-private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/index.htm"
+private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/html/eng.htm"
 
 private data class AipMenuNode(
     val key: String,
@@ -124,49 +124,50 @@ private object AipMenuRepository {
     private fun parseMenu(source: String): List<AipMenuNode> {
         val roots = mutableListOf<MutableAipMenuNode>()
         val stack = mutableListOf<MutableAipMenuNode>()
-        var insideMenu = source.lineSequence().none { it.trim().startsWith("OpenTab();") }
+        val hasOpenCommand = Regex("""\\bOpenTab\\s*\\(""", RegexOption.IGNORE_CASE).containsMatchIn(source)
+        var insideMenu = !hasOpenCommand
         var itemIndex = 0
 
-        val beginPattern = Regex("""ItemBegin\("([^"]+)",\s*"([^"]*)",\s*"([^"]*)"\);""")
-        val linkPattern = Regex("""ItemLink\("([^"]*)",\s*"([^"]*)"\);""")
+        // Parse commands from the complete source, not line-by-line: the CAICA
+        // legacy menu may contain several commands on one line or split arguments.
+        val commandPattern = Regex(
+            """(?is)\\b(OpenTab|ClosTab)\\s*\\(\\s*\\)\\s*;|""" +
+                """\\bItemBegin\\s*\\(\\s*["']([^"']+)["']\\s*,\\s*["']([^"']*)["']\\s*,\\s*["']([^"']*)["']\\s*\\)\\s*;|""" +
+                """\\bItemLink\\s*\\(\\s*["']([^"']*)["']\\s*,\\s*["']([^"']*)["']\\s*\\)\\s*;|""" +
+                """\\bItemEnd\\s*\\(\\s*\\)\\s*;"""
+        )
 
-        for (rawLine in source.lineSequence()) {
-            val line = rawLine.trim()
-            if (line.startsWith("OpenTab();")) {
-                insideMenu = true
-                continue
-            }
-            if (line.startsWith("ClosTab();")) break
-            if (!insideMenu) continue
-
-            if (line.startsWith("ItemBegin")) {
-                val match = beginPattern.find(line) ?: continue
-                val id = match.groupValues[1]
-                val href = match.groupValues[2]
-                val title = cleanTitle(match.groupValues[3])
-                val parentKey = stack.lastOrNull()?.key ?: "root"
-                val nodeKey = parentKey + "/" + id + "-" + itemIndex++
-                val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
-                if (stack.isEmpty()) roots += node else stack.last().children += node
-                stack += node
-                continue
-            }
-
-            if (line.startsWith("ItemEnd")) {
-                if (stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
-                continue
-            }
-
-            if (line.startsWith("ItemLink")) {
-                val match = linkPattern.find(line) ?: continue
-                val parent = stack.lastOrNull() ?: continue
-                val href = match.groupValues[1]
-                val title = cleanTitle(match.groupValues[2])
-                parent.children += MutableAipMenuNode(
-                    parent.key + "/link-" + parent.children.size,
-                    title,
-                    resolveAipUrl(href)
-                )
+        for (match in commandPattern.findAll(source)) {
+            when {
+                match.groupValues[1].equals("OpenTab", ignoreCase = true) -> {
+                    insideMenu = true
+                }
+                match.groupValues[1].equals("ClosTab", ignoreCase = true) -> {
+                    break
+                }
+                match.groupValues[2].isNotEmpty() -> {
+                    if (!insideMenu) continue
+                    val id = match.groupValues[2]
+                    val href = match.groupValues[3]
+                    val title = cleanTitle(match.groupValues[4])
+                    val parentKey = stack.lastOrNull()?.key ?: "root"
+                    val nodeKey = parentKey + "/" + id + "-" + itemIndex++
+                    val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
+                    if (stack.isEmpty()) roots += node else stack.last().children += node
+                    stack += node
+                }
+                match.groupValues[5].isNotEmpty() -> {
+                    if (!insideMenu) continue
+                    val href = match.groupValues[5]
+                    val title = cleanTitle(match.groupValues[6])
+                    val parent = stack.lastOrNull()
+                    val nodeKey = (parent?.key ?: "root") + "/link-" + itemIndex++
+                    val node = MutableAipMenuNode(nodeKey, title, resolveAipUrl(href))
+                    if (parent == null) roots += node else parent.children += node
+                }
+                else -> {
+                    if (insideMenu && stack.isNotEmpty()) stack.removeAt(stack.lastIndex)
+                }
             }
         }
 
