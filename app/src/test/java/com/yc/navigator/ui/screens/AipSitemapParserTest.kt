@@ -106,6 +106,7 @@ class AipSitemapParserTest {
         assertTrue(isProtectedCaicaUrl("https://post.caica.ru/personal/?lang=en"))
         assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/%41NI%5FOfficial/Aip/"))
         assertTrue(isProtectedCaicaUrl("https://post.caica.ru/%70erson/?lang=en"))
+        assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/%2541NI%255FOfficial/Aip/?q=has space"))
         assertTrue(!isProtectedCaicaUrl("https://post.caica.ru/rnkcdr/?lang=en"))
     }
 
