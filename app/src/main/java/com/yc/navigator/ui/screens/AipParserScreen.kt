@@ -274,7 +274,13 @@ fun AipParserScreen() {
                                     currentUrl = URL(currentUrl, location)
                                     continue
                                 }
-                                check(status in 200..299) { "Server returned HTTP $status" }
+                                check(status in 200..299) {
+                                    when (status) {
+                                        401, 403 -> "This document is not publicly available. CAICA requires registration."
+                                        404 -> "This document is no longer available on the CAICA server."
+                                        else -> "CAICA returned HTTP $status"
+                                    }
+                                }
                                 connection.inputStream.use { input ->
                                     temporaryFile.outputStream().buffered().use { output ->
                                         val header = ByteArray(5)
@@ -285,7 +291,7 @@ fun AipParserScreen() {
                                             offset += count
                                         }
                                         check(offset == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
-                                            "The server response is not a valid PDF"
+                                            "The requested resource is not a publicly accessible PDF."
                                         }
                                         output.write(header)
                                         input.copyTo(output)
@@ -468,12 +474,16 @@ fun AipParserScreen() {
                                             request: WebResourceRequest?
                                         ): Boolean {
                                             val uri = request?.url ?: return false
+                                            if (!uri.scheme.equals("https", ignoreCase = true) ||
+                                                !isTrustedCaicaHost(uri.host.orEmpty())) {
+                                                return true
+                                            }
                                             val target = uri.toString()
-                                            if (uri.path?.endsWith(".pdf", ignoreCase = true) == true) {
+                                            if (uri.path.orEmpty().endsWith(".pdf", ignoreCase = true)) {
                                                 onPdfRequested.value(target)
                                                 return true
                                             }
-                                            return !isTrustedCaicaHost(uri.host.orEmpty())
+                                            return false
                                         }
 
                                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
@@ -487,13 +497,29 @@ fun AipParserScreen() {
                                             onWebPageChanged.value(view?.canGoBack() == true)
                                         }
 
+                                        override fun onReceivedHttpError(
+                                            view: WebView?,
+                                            request: WebResourceRequest?,
+                                            errorResponse: android.webkit.WebResourceResponse?
+                                        ) {
+                                            if (request?.isForMainFrame == true) {
+                                                val status = errorResponse?.statusCode ?: 0
+                                                val message = when (status) {
+                                                    401, 403 -> "This section is not publicly available. CAICA requires registration."
+                                                    404 -> "This CAICA page is no longer available."
+                                                    else -> "CAICA could not load this page (HTTP $status)."
+                                                }
+                                                onWebError.value(message)
+                                            }
+                                        }
+
                                         override fun onReceivedError(
-                                            view: WebView?, 
+                                            view: WebView?,
                                             request: WebResourceRequest?,
                                             error: android.webkit.WebResourceError?
                                         ) {
                                             if (request?.isForMainFrame == true) {
-                                                onWebError.value(error?.description?.toString() ?: "Page load failed")
+                                                onWebError.value("Unable to load this public CAICA page. Check your connection and try again.")
                                             }
                                         }
                                     }
