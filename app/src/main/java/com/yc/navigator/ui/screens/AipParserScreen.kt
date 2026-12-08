@@ -108,30 +108,52 @@ private class MutableAipMenuNode(
 internal object AipMenuRepository {
     fun load(): List<AipMenuNode> {
         // Use CAICA's current English sitemap instead of the legacy frameset menu.
-        val connection = (URL(AIP_SITEMAP_URL).openConnection() as HttpURLConnection).apply {
-            connectTimeout = 15_000
-            readTimeout = 25_000
-            requestMethod = "GET"
-            instanceFollowRedirects = true
-            setRequestProperty("User-Agent", "YC-Navigator")
-        }
-        try {
-            connection.connect()
-            check(connection.responseCode in 200..299) {
-                "CAICA sitemap returned HTTP " + connection.responseCode
+        var currentUrl = URL(AIP_SITEMAP_URL)
+        var redirectCount = 0
+        while (true) {
+            check(currentUrl.protocol.equals("https", true) && isTrustedCaicaHost(currentUrl.host)) {
+                "CAICA sitemap redirect left the trusted HTTPS domain"
             }
-            val charsetName = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE)
-                .find(connection.contentType.orEmpty())
-                ?.groupValues?.getOrNull(1)
-                ?.trim()
-                ?.trim('"')
-            val charset = runCatching {
-                Charset.forName(charsetName ?: "UTF-8")
-            }.getOrDefault(Charsets.UTF_8)
-            val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
-            return parseSitemap(source)
-        } finally {
-            connection.disconnect()
+            val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
+                connectTimeout = 15_000
+                readTimeout = 25_000
+                requestMethod = "GET"
+                instanceFollowRedirects = false
+                setRequestProperty("User-Agent", "YC-Navigator")
+            }
+            try {
+                connection.connect()
+                val status = connection.responseCode
+                if (status in 300..399) {
+                    check(redirectCount++ < 5) { "Too many CAICA sitemap redirects" }
+                    val location = connection.getHeaderField("Location")
+                        ?: error("CAICA sitemap redirect did not provide a destination")
+                    currentUrl = URL(currentUrl, location)
+                    continue
+                }
+                check(status in 200..299) {
+                    when (status) {
+                        401, 403 -> "The CAICA navigation catalogue is not publicly available."
+                        404 -> "The CAICA navigation catalogue could not be found."
+                        else -> "CAICA sitemap returned HTTP " + status
+                    }
+                }
+                check(!connection.contentType.orEmpty().contains("application/pdf", true)) {
+                    "CAICA returned a PDF instead of the navigation catalogue."
+                }
+                val charsetName = Regex("charset=([^;]+)", RegexOption.IGNORE_CASE)
+                    .find(connection.contentType.orEmpty())
+                    ?.groupValues?.getOrNull(1)
+                    ?.trim()
+                    ?.trim('"')
+                val charset = runCatching {
+                    Charset.forName(charsetName ?: "UTF-8")
+                }.getOrDefault(Charsets.UTF_8)
+                val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
+                return parseSitemap(source)
+            } finally {
+                connection.disconnect()
+            }
         }
     }
 
