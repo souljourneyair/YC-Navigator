@@ -161,3 +161,6 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - **2026-12-08** — GitHub Actions for commit `c52dad4` completed successfully: Android build and Android update-system checks. Additional redirect-hardening changes were committed afterwards and require their own CI run.
 
 - **2026-12-08** — Зафиксировано решение пользователя: AIP Parser работает только с материалами, доступными без авторизации. В коде PDF-загрузчика удалены CookieManager и передача сессионных cookies (коммит `2035fdb`). В TODO и описании PR #17 отражено: не реализовывать логин/регистрацию, не обращаться к закрытым папкам; показывать только публично доступные материалы. Проверка реальных публичных веток и Android-поведение остаются незавершёнными.
+
+
+- **2026-12-08** — Подтверждена отдельная англоязычная публичная страница RNK/CDR на `https://post.caica.ru/rnkcdr/?lang=en` (в индексе видны 13 наборов папок). Это поддомен CAICA, поэтому текущая проверка доверенного домена допускает его. Добавлен unit-тест, фиксирующий поддержку ссылок на доверенные поддомены CAICA. Веб-индексация подтверждает список папок, но фактическое скачивание файлов и открытие вложенных папок в Android пока не проверены; закрытые Official Aeronautical Information папки не считаются публичными.
