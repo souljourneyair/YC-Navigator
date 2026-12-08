@@ -83,7 +83,14 @@ internal fun isProtectedCaicaUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
     val uri = runCatching { URL(url) }.getOrNull() ?: return false
     if (!isTrustedCaicaHost(uri.host)) return false
-    return uri.path.split('/').any { it.equals("ANI_Official", ignoreCase = true) }
+    // Official AIP folders require registration; personal folders require
+    // an assigned folder number and are not anonymous public resources.
+    val protectedSegments = setOf("ANI_Official", "person", "personal")
+    return uri.path.split('/').any { segment ->
+        segment.equals("ANI_Official", ignoreCase = true) ||
+            segment.equals("person", ignoreCase = true) ||
+            segment.equals("personal", ignoreCase = true)
+    }
 }
 
 internal fun isPdfDownload(
