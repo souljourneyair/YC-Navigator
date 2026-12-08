@@ -67,7 +67,27 @@ import java.nio.charset.Charset
 
 private const val AIP_BASE_URL = "https://aip.caica.ru/"
 private const val AIP_SITEMAP_URL = "https://aip.caica.ru/map_sait/?lang=en"
+private const val AIP_ADDITIONAL_SITEMAP_URL = "https://post.caica.ru/map_sait/?lang=en"
 private const val AIP_HOME_URL = "https://aip.caica.ru/DocAni/?lang=en"
+
+private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
+    "/rnkcdr/",
+    "/dnlddb_map/",
+    "/dnlddb_mvl/",
+    "/operrnc/"
+)
+
+internal fun isPdfDownload(
+    url: String?,
+    mimeType: String? = null,
+    contentDisposition: String? = null
+): Boolean {
+    if (url.isNullOrBlank()) return false
+    val path = runCatching { URL(url).path }.getOrDefault(url.substringBefore('?'))
+    return path.endsWith(".pdf", ignoreCase = true) ||
+        mimeType.orEmpty().contains("application/pdf", ignoreCase = true) ||
+        contentDisposition.orEmpty().contains(".pdf", ignoreCase = true)
+}
 
 private fun isTrustedCaicaHost(host: String): Boolean =
     host.equals("caica.ru", ignoreCase = true) ||
@@ -107,8 +127,27 @@ private class MutableAipMenuNode(
 
 internal object AipMenuRepository {
     fun load(): List<AipMenuNode> {
-        // Use CAICA's current English sitemap instead of the legacy frameset menu.
-        var currentUrl = URL(AIP_SITEMAP_URL)
+        // Load both English CAICA sitemaps. The secondary source is optional:
+        // a failure there must not prevent the primary AIP catalogue from opening.
+        val primary = loadSitemap(AIP_SITEMAP_URL)
+        val supplementary = runCatching {
+            extractPublicSupplementaryResources(loadSitemap(AIP_ADDITIONAL_SITEMAP_URL))
+        }.getOrDefault(emptyList())
+
+        return if (supplementary.isEmpty()) {
+            primary
+        } else {
+            primary + AipMenuNode(
+                key = "public-caica-downloads",
+                title = "Additional Public CAICA Resources",
+                url = "",
+                children = supplementary
+            )
+        }
+    }
+
+    private fun loadSitemap(sitemapUrl: String): List<AipMenuNode> {
+        var currentUrl = URL(sitemapUrl)
         var redirectCount = 0
         while (true) {
             check(currentUrl.protocol.equals("https", true) && isTrustedCaicaHost(currentUrl.host)) {
@@ -145,19 +184,40 @@ internal object AipMenuRepository {
                     .find(connection.contentType.orEmpty())
                     ?.groupValues?.getOrNull(1)
                     ?.trim()
-                    ?.trim('"')
+                    ?.trim('\"')
                 val charset = runCatching {
                     Charset.forName(charsetName ?: "UTF-8")
                 }.getOrDefault(Charsets.UTF_8)
                 val source = InputStreamReader(connection.inputStream, charset).use { it.readText() }
-                return parseSitemap(source)
+                return parseSitemap(source, sitemapUrl)
             } finally {
                 connection.disconnect()
             }
         }
     }
 
-    internal fun parseSitemap(source: String): List<AipMenuNode> {
+    internal fun extractPublicSupplementaryResources(
+        nodes: List<AipMenuNode>
+    ): List<AipMenuNode> {
+        val found = linkedMapOf<String, AipMenuNode>()
+        fun visit(node: AipMenuNode) {
+            val path = runCatching { URL(node.url).path }.getOrDefault("")
+            val normalizedPath = if (path.endsWith("/")) path else path + "/"
+            if (normalizedPath.lowercase() in PUBLIC_CAICA_RESOURCE_PATHS) {
+                found.putIfAbsent(
+                    normalizedPath.lowercase(),
+                    node.copy(key = "public-" + found.size, children = emptyList())
+                )
+            }
+            node.children.forEach(::visit)
+        }
+        nodes.forEach(::visit)
+        return found.values.toList()
+    }
+    internal fun parseSitemap(
+        source: String,
+        baseUrl: String = AIP_SITEMAP_URL
+    ): List<AipMenuNode> {
         val roots = mutableListOf<MutableAipMenuNode>()
         val stack = mutableListOf<MutableAipMenuNode>()
         val seenUrls = mutableSetOf<String>()
@@ -194,7 +254,7 @@ internal object AipMenuRepository {
             if (href.isBlank() || href.startsWith("#") ||
                 href.startsWith("javascript:", true) || href.startsWith("mailto:", true)) continue
 
-            val resolved = runCatching { URL(URL(AIP_SITEMAP_URL), href).toString() }.getOrNull() ?: continue
+            val resolved = runCatching { URL(URL(baseUrl), href).toString() }.getOrNull() ?: continue
             val uri = runCatching { URL(resolved) }.getOrNull() ?: continue
             if (!uri.protocol.equals("https", true) || !isTrustedCaicaHost(uri.host)) continue
             if (!seenUrls.add(resolved)) continue
@@ -528,7 +588,7 @@ fun AipParserScreen() {
                                                 return true
                                             }
                                             val target = uri.toString()
-                                            if (uri.path.orEmpty().endsWith(".pdf", ignoreCase = true)) {
+                                            if (isPdfDownload(target)) {
                                                 onPdfRequested.value(target)
                                                 return true
                                             }
@@ -570,6 +630,13 @@ fun AipParserScreen() {
                                             if (request?.isForMainFrame == true) {
                                                 onWebError.value("Unable to load this public CAICA page. Check your connection and try again.")
                                             }
+                                        }
+                                    }
+                                    setDownloadListener { url, _, contentDisposition, mimeType, _ ->
+                                        if (isPdfDownload(url, mimeType, contentDisposition)) {
+                                            onPdfRequested.value(url.orEmpty())
+                                        } else {
+                                            onWebError.value("This file type cannot be opened in the AIP Parser.")
                                         }
                                     }
                                     webView = this
