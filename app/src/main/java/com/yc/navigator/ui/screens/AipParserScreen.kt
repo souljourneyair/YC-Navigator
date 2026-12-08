@@ -241,7 +241,6 @@ fun AipParserScreen() {
         pdfFile = null
         // Reuse WebView cookies so protected CAICA downloads can use the same
         // authenticated session if the source requires it.
-        val sessionCookie = runCatching { CookieManager.getInstance().getCookie(target) }.getOrNull()
         runCatching {
             withContext(Dispatchers.IO) {
                 val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
