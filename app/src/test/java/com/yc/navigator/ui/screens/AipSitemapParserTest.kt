@@ -52,4 +52,16 @@ class AipSitemapParserTest {
 
         assertTrue(result.single().url.endsWith("/files/current.pdf?download=1"))
     }
+
+    @Test
+    fun decodesHtmlEscapedQuerySeparators() {
+        val html = """<ul><li><a href="/files/current.pdf?lang=en&amp;download=1">Current PDF</a></li></ul>"""
+
+        val result = AipMenuRepository.parseSitemap(html)
+
+        assertEquals(
+            "https://aip.caica.ru/files/current.pdf?lang=en&download=1",
+            result.single().url
+        )
+    }
 }
