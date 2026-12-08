@@ -79,6 +79,33 @@ https://www.caica.ru/common/AirInter/validaip/html/eng.htm
 - Следующий приоритет проверки: открыть HTML AIP и каталог AIP непосредственно на Android/в обычном браузере, проверить фактическое меню и найти AD 2.1 ULLI, затем проверить реальные PDF-ссылки и их редакции. До такой проверки не менять базовый URL и не подменять меню предположительной структурой.
 - Текущий код PR #17 всё ещё реализует старый frameset/меню-подход. Перед расширением реализации нужно сравнить новый каталог с исходным источником и определить, какой из них предоставляет полную и актуальную структуру AIP без авторизации.
 - Ссылки меню разрешаются относительно каталога старого AIP. Реальные URL, структуру ULLI и переходы PDF ещё предстоит проверить на устройстве.
+## English-only implementation rule
+
+- All AIP Parser navigation labels, screen controls, loading/error messages, and app-authored descriptions must be English-only.
+- Always use the English CAICA catalogue/source URLs where the site provides an English variant (for example, `?lang=en` and `eng.htm`).
+- Do not add Russian UI strings, Russian menu variants, language switching, or automatic translation.
+- Do not translate source documents. Open the English source variant as published; if the source itself contains Russian content, leave it unchanged and record that limitation rather than silently translating it.
+
+## Confirmed catalogue scope (official CAICA pages)
+
+The English CAICA Products page and English Sitemap expose the following top-level Official Aeronautical Information branches:
+- AIP.
+- AIRAC Amendments: complete GEN/ENR/AD sets and separate AD book 1, book 2, and book 4 sets; both 42-day and 28-day variants are listed.
+- Non-AIRAC AIP Amendments.
+- Data supporting navigation database coding for RNAV procedures (complete AD and separate AD book 1/2/4 variants, including 42-day and 28-day sets).
+- AIP Supplements.
+- Aeronautical Information Circulars (AIC).
+- NOTAM.
+- Obstacles Manual.
+- Personal folders and aeronautical tablet folders (availability may depend on account permissions).
+
+Official source pages:
+- https://aip.caica.ru/products/?lang=en
+- https://aip.caica.ru/DocAni/?lang=en
+- https://aip.caica.ru/map_sait/?lang=en
+
+Important access limitation: the public catalogue lists the document branches, but the actual download area states that access to files in the Official Aeronautical Information folders may be restricted to registered users. Do not assume that every branch or PDF is anonymously accessible. Verify each branch and authentication requirement before implementing download logic.
+
 ## Технические принципы
 
 - Сначала исследовать реальную структуру CAICA; не предполагать, что все разделы устроены одинаково.
@@ -98,3 +125,5 @@ https://www.caica.ru/common/AirInter/validaip/html/eng.htm
 - **2026-12-08** — Найден раздел CAICA «Official Aeronautical Information» (`/DocAni/`) и официальный AIP-каталог (`/ANI_Official/Aip/`). Также подтверждён HTML-вход AIP `/ANI_Official/Aip/html/eng.htm` / `rus.htm`; внешние источники показывают структуру PDF-путей внутри `.../Aip/aip/...`. Прямое открытие каталога через веб-просмотрщик недоступно, поэтому проверка фактического меню, авторизации и ULLI перенесена на Android/обычный браузер. Базовый URL приложения пока не меняется без подтверждения.
 
 - **2026-12-08** — Уточнена область проекта: AIP Parser должен покрывать всю структуру официальной АНИ CAICA, а не один аэродром. По карте сайта зафиксированы все основные категории: AIP, поправки AIRAC и к AIP, дополнения, AIC, NOTAM/перечни действующих NOTAM, сборники данных для кодирования НБД и отдельные документы АНИ. Добавлена проверка разных веток и типов файлов; ULLI оставлен только как один из тестовых примеров.
+
+- **2026-12-08** — CI re-run for commit `9adedc9` passed: Android build and Android update-system checks. The AIP Parser interface was fixed to English-only (without changing the app-wide language setting). The official English CAICA Products page and Sitemap were reviewed; the confirmed catalogue includes AIP, AIRAC variants, AIP amendments, RNAV coding-data manuals, AIP SUP, AIC, NOTAM, Obstacles Manual, and personal folders. The public download page indicates that official aeronautical information folders may require registered-user access, so anonymous access must be verified per branch before changing the source implementation.
