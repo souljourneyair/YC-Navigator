@@ -97,11 +97,12 @@ internal fun isPdfDownload(
     mimeType: String? = null,
     contentDisposition: String? = null
 ): Boolean {
-    if (isProtectedCaicaUrl(url)) return false
-    val path = url?.takeIf { it.isNotBlank() }?.let {
-        runCatching { URL(it).path }.getOrDefault(it.substringBefore('?'))
-    }.orEmpty()
-    return path.endsWith(".pdf", ignoreCase = true) ||
+    if (url.isNullOrBlank() || isProtectedCaicaUrl(url)) return false
+    val uri = runCatching { URL(url) }.getOrNull() ?: return false
+    if (!uri.protocol.equals("https", ignoreCase = true) || !isTrustedCaicaHost(uri.host)) {
+        return false
+    }
+    return uri.path.endsWith(".pdf", ignoreCase = true) ||
         mimeType.orEmpty().contains("pdf", ignoreCase = true) ||
         contentDisposition.orEmpty().contains(".pdf", ignoreCase = true)
 }
@@ -387,8 +388,9 @@ fun AipParserScreen() {
                     try {
                         while (true) {
                             check(currentUrl.protocol.equals("https", ignoreCase = true) &&
-                                isTrustedCaicaHost(currentUrl.host)) {
-                                "PDF URL or redirect is outside the trusted CAICA HTTPS domain"
+                                isTrustedCaicaHost(currentUrl.host) &&
+                                !isProtectedCaicaUrl(currentUrl.toString())) {
+                                "PDF URL or redirect is outside the public CAICA HTTPS catalogue"
                             }
                             val connection = (currentUrl.openConnection() as HttpURLConnection).apply {
                                 connectTimeout = 20_000
