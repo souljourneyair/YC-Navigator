@@ -69,16 +69,18 @@ class AipSitemapParserTest {
     fun extractsOnlyConfirmedPublicSupplementaryCatalogues() {
         val nodes = listOf(
             AipMenuNode("1", "CDR", "https://post.caica.ru/rnkcdr/?lang=en"),
-            AipMenuNode("2", "Database bulletins", "https://post.caica.ru/dnlddb_map/?lang=en"),
-            AipMenuNode("3", "Local airway bulletins", "https://post.caica.ru/dnlddb_mvl/?lang=en"),
-            AipMenuNode("4", "Operational RNK updates", "https://post.caica.ru/OperRNC/?lang=en"),
-            AipMenuNode("5", "Personal folders", "https://post.caica.ru/personal/?lang=en")
+            AipMenuNode("2", "Local airway chart bulletins", "https://post.caica.ru/dnlddb_map/?lang=en"),
+            AipMenuNode("3", "Local airway RNK bulletins", "https://post.caica.ru/dnlddb_mvl/?lang=en"),
+            AipMenuNode("4", "Database bulletins", "https://post.caica.ru/dnlddbch/?lang=en"),
+            AipMenuNode("5", "RNK Series R bulletins", "https://post.caica.ru/dnlddb_r/?lang=en"),
+            AipMenuNode("6", "Operational RNK updates", "https://post.caica.ru/OperRNC/?lang=en"),
+            AipMenuNode("7", "Personal folders", "https://post.caica.ru/personal/?lang=en")
         )
 
         val result = AipMenuRepository.extractPublicSupplementaryResources(nodes)
 
         assertEquals(
-            setOf("/rnkcdr/", "/dnlddb_map/", "/dnlddb_mvl/", "/OperRNC/".lowercase()),
+            setOf("/rnkcdr/", "/dnlddb_map/", "/dnlddb_mvl/", "/dnlddbch/", "/dnlddb_r/", "/OperRNC/".lowercase()),
             result.map { java.net.URL(it.url).path.lowercase() }.toSet()
         )
     }
