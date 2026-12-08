@@ -204,10 +204,13 @@ internal object AipMenuRepository {
             val path = runCatching { URL(node.url).path }.getOrDefault("")
             val normalizedPath = if (path.endsWith("/")) path else path + "/"
             if (normalizedPath.lowercase() in PUBLIC_CAICA_RESOURCE_PATHS) {
-                found.putIfAbsent(
-                    normalizedPath.lowercase(),
-                    node.copy(key = "public-" + found.size, children = emptyList())
-                )
+                val resourceKey = normalizedPath.lowercase()
+                if (resourceKey !in found) {
+                    found[resourceKey] = node.copy(
+                        key = "public-" + found.size,
+                        children = emptyList()
+                    )
+                }
             }
             node.children.forEach(::visit)
         }
