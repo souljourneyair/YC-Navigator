@@ -59,8 +59,8 @@ fun MenuScreen(
         Spacer(Modifier.height(18.dp))
 
         MenuRow(
-            title = stringResource(R.string.menu_aip_parser),
-            subtitle = stringResource(R.string.menu_aip_parser_hint),
+            title = "AIP Parser",
+            subtitle = "Browse official aeronautical information publications",
             onClick = onAipParser
         )
         Spacer(Modifier.height(10.dp))
