@@ -88,7 +88,7 @@ class AipSitemapParserTest {
         assertTrue(isPdfDownload("https://post.caica.ru/download?id=123", "application/pdf"))
         assertTrue(isPdfDownload(
             "https://post.caica.ru/download?id=123",
-            contentDisposition = """attachment; filename="chart.pdf""""
+            contentDisposition = "attachment; filename=\"chart.pdf\""
         ))
         assertTrue(isPdfDownload("https://post.caica.ru/files/chart.pdf?download=1"))
     }
