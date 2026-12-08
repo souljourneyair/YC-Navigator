@@ -183,9 +183,9 @@ fun AipParserScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(DrawerValue.Closed)
-    val menuTitle = stringResource(R.string.aip_parser_menu)
-    val menuErrorText = stringResource(R.string.aip_parser_menu_error)
-    val pdfErrorText = stringResource(R.string.aip_parser_pdf_error)
+    val menuTitle = "Menu"
+    val menuErrorText = "Could not load the AIP navigation structure"
+    val pdfErrorText = "Could not load the PDF"
 
     var menuItems by remember { mutableStateOf<List<AipMenuNode>>(emptyList()) }
     var menuLoading by remember { mutableStateOf(true) }
@@ -312,7 +312,7 @@ fun AipParserScreen() {
                         ) {
                             Text(menuError ?: menuErrorText, color = MaterialTheme.colorScheme.error)
                             TextButton(onClick = { scope.launch { loadMenu() } }) {
-                                Text(stringResource(R.string.action_retry))
+                                Text("Retry")
                             }
                         }
                         else -> Column(
@@ -357,7 +357,7 @@ fun AipParserScreen() {
                     TextButton(onClick = { scope.launch { drawerState.open() } }) {
                         Icon(Icons.Filled.Menu, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text(stringResource(R.string.aip_parser_menu))
+                        Text("Menu")
                     }
                     Text(
                         text = selectedTitle,
@@ -384,7 +384,7 @@ fun AipParserScreen() {
                     ) {
                         Text(pdfError ?: pdfErrorText, color = MaterialTheme.colorScheme.error)
                         TextButton(onClick = { pdfUrl = null; pdfError = null }) {
-                            Text(stringResource(R.string.action_back))
+                            Text("Back")
                         }
                     }
                     pdfUrl != null && pdfFile != null -> PdfPagesViewer(
