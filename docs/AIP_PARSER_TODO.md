@@ -104,7 +104,7 @@ Official source pages:
 - https://aip.caica.ru/DocAni/?lang=en
 - https://aip.caica.ru/map_sait/?lang=en
 
-Important access limitation: the public catalogue lists the document branches, but the actual download area states that access to files in the Official Aeronautical Information folders may be restricted to registered users. Do not assume that every branch or PDF is anonymously accessible. Verify each branch and authentication requirement before implementing download logic.
+Important access limitation: the English CAICA download page explicitly states that access to information in the Official Aeronautical Information folders is available only to registered users. Treat this as a confirmed registration requirement for those download folders; do not assume anonymous PDF access. Verify the login flow and permissions in the app before claiming authenticated access works.
 
 ## Технические принципы
 
@@ -127,3 +127,8 @@ Important access limitation: the public catalogue lists the document branches, b
 - **2026-12-08** — Уточнена область проекта: AIP Parser должен покрывать всю структуру официальной АНИ CAICA, а не один аэродром. По карте сайта зафиксированы все основные категории: AIP, поправки AIRAC и к AIP, дополнения, AIC, NOTAM/перечни действующих NOTAM, сборники данных для кодирования НБД и отдельные документы АНИ. Добавлена проверка разных веток и типов файлов; ULLI оставлен только как один из тестовых примеров.
 
 - **2026-12-08** — CI re-run for commit `9adedc9` passed: Android build and Android update-system checks. The AIP Parser interface was fixed to English-only (without changing the app-wide language setting). The official English CAICA Products page and Sitemap were reviewed; the confirmed catalogue includes AIP, AIRAC variants, AIP amendments, RNAV coding-data manuals, AIP SUP, AIC, NOTAM, Obstacles Manual, and personal folders. The public download page indicates that official aeronautical information folders may require registered-user access, so anonymous access must be verified per branch before changing the source implementation.
+
+
+- **2026-12-08** — Rechecked the live English CAICA Products and Download pages. The Products page continues to list the broad publication catalogue (AIP, AIRAC sets, RNAV coding-data manuals, AIP SUP, AIC, NOTAM, Obstacles Manual and personal folders). The English Download page explicitly says that access to Official Aeronautical Information folders is available only to registered users. This is stronger evidence than the earlier tentative wording; the app must not present protected downloads as anonymously available.
+- **2026-12-08** — Hardened PDF retrieval: validate the PDF signature, use a SHA-256 cache key, write to a temporary file before caching, and manually handle a limited number of redirects. Each redirect must remain HTTPS on a CAICA host, and session cookies are obtained for the current trusted URL only; cookies are not forwarded to off-domain redirects.
+- **2026-12-08** — GitHub Actions for commit `c52dad4` completed successfully: Android build and Android update-system checks. Additional redirect-hardening changes were committed afterwards and require their own CI run.
