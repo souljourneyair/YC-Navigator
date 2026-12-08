@@ -2,6 +2,7 @@ package com.yc.navigator.ui.screens
 
 import android.graphics.Bitmap
 import android.text.Html
+import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -68,6 +69,20 @@ import java.nio.charset.Charset
 
 private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
 private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/html/eng.htm"
+
+private fun isTrustedCaicaHost(host: String): Boolean =
+    host.equals("caica.ru", ignoreCase = true) ||
+        host.endsWith(".caica.ru", ignoreCase = true)
+
+private fun isValidPdf(file: File): Boolean {
+    if (!file.isFile || file.length() <= 5L) return false
+    return runCatching {
+        file.inputStream().use { input ->
+            val header = ByteArray(5)
+            input.read(header) == 5 && String(header, Charsets.US_ASCII) == "%PDF-"
+        }
+    }.getOrDefault(false)
+}
 
 private data class AipMenuNode(
     val key: String,
@@ -224,25 +239,58 @@ fun AipParserScreen() {
         pdfLoading = true
         pdfError = null
         pdfFile = null
+        // Reuse WebView cookies so protected CAICA downloads can use the same
+        // authenticated session if the source requires it.
+        val sessionCookie = runCatching { CookieManager.getInstance().getCookie(target) }.getOrNull()
         runCatching {
             withContext(Dispatchers.IO) {
-                val file = File(context.cacheDir, "aip-${target.hashCode()}.pdf")
-                if (!file.exists() || file.length() == 0L) {
+                val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(target.toByteArray(Charsets.UTF_8))
+                    .joinToString("") { byte -> "%02x".format(byte) }
+                val file = File(context.cacheDir, "aip-$cacheKey.pdf")
+                if (!isValidPdf(file)) {
+                    file.delete()
+                    val temporaryFile = File(context.cacheDir, "aip-$cacheKey.pdf.part")
+                    temporaryFile.delete()
                     val connection = (URL(target).openConnection() as HttpURLConnection).apply {
                         connectTimeout = 20_000
                         readTimeout = 45_000
+                        instanceFollowRedirects = true
                         setRequestProperty("User-Agent", "YC-Navigator")
+                        if (!sessionCookie.isNullOrBlank()) setRequestProperty("Cookie", sessionCookie)
                     }
                     try {
                         connection.connect()
-                        connection.inputStream.use { input ->
-                            file.outputStream().use { output -> input.copyTo(output) }
+                        check(connection.responseCode in 200..299) {
+                            "Server returned HTTP ${connection.responseCode}"
                         }
+                        check(isTrustedCaicaHost(connection.url.host)) {
+                            "PDF download redirected outside the CAICA domain"
+                        }
+                        connection.inputStream.use { input ->
+                            temporaryFile.outputStream().buffered().use { output ->
+                                val header = ByteArray(5)
+                                var offset = 0
+                                while (offset < header.size) {
+                                    val count = input.read(header, offset, header.size - offset)
+                                    if (count < 0) break
+                                    offset += count
+                                }
+                                check(offset == 5 && String(header, Charsets.US_ASCII) == "%PDF-") {
+                                    "The server response is not a valid PDF"
+                                }
+                                output.write(header)
+                                input.copyTo(output)
+                            }
+                        }
+                        check(temporaryFile.length() > 5L) { "Empty PDF response" }
+                        check(temporaryFile.renameTo(file)) { "Could not save the downloaded PDF" }
                     } finally {
                         connection.disconnect()
+                        temporaryFile.delete()
                     }
                 }
-                check(file.length() > 0L) { "Empty PDF response" }
+                check(isValidPdf(file)) { "The downloaded file is not a valid PDF" }
                 file
             }
         }.onSuccess { pdfFile = it }
@@ -413,7 +461,7 @@ fun AipParserScreen() {
                                                 onPdfRequested.value(target)
                                                 return true
                                             }
-                                            return !uri.host.orEmpty().endsWith("caica.ru", ignoreCase = true)
+                                            return !isTrustedCaicaHost(uri.host.orEmpty())
                                         }
 
                                         override fun onPageStarted(view: WebView?, url: String?, favicon: Bitmap?) {
