@@ -2,7 +2,6 @@ package com.yc.navigator.ui.screens
 
 import android.graphics.Bitmap
 import android.text.Html
-import android.webkit.CookieManager
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -239,8 +238,8 @@ fun AipParserScreen() {
         pdfLoading = true
         pdfError = null
         pdfFile = null
-        // Reuse WebView cookies so protected CAICA downloads can use the same
-        // authenticated session if the source requires it.
+        // Download only anonymously accessible public documents.
+        // No login flow, credentials, or session cookies are used.
         runCatching {
             withContext(Dispatchers.IO) {
                 val cacheKey = java.security.MessageDigest.getInstance("SHA-256")
@@ -264,11 +263,6 @@ fun AipParserScreen() {
                                 readTimeout = 45_000
                                 instanceFollowRedirects = false
                                 setRequestProperty("User-Agent", "YC-Navigator")
-                                // Never forward a session cookie to an untrusted redirect target.
-                                val cookie = runCatching {
-                                    CookieManager.getInstance().getCookie(currentUrl.toString())
-                                }.getOrNull()
-                                if (!cookie.isNullOrBlank()) setRequestProperty("Cookie", cookie)
                             }
                             try {
                                 connection.connect()
