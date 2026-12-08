@@ -116,9 +116,14 @@ class AipSitemapParserTest {
             contentDisposition = "attachment; filename=\"chart.pdf\""
         ))
         assertTrue(isPdfDownload("https://post.caica.ru/files/chart.pdf?download=1"))
-        assertTrue(isPdfDownload(null, "application/pdf"))
+        assertTrue(!isPdfDownload(null, "application/pdf"))
+        assertTrue(!isPdfDownload("http://post.caica.ru/files/chart.pdf"))
+        assertTrue(!isPdfDownload("https://example.com/chart.pdf"))
         assertTrue(!isPdfDownload(
             "https://aip.caica.ru/ANI_Official/Aip/aip/enr/enr1/enr1.1.pdf"
+        ))
+        assertTrue(!isPdfDownload(
+            "https://post.caica.ru/person/pb001/chart.pdf"
         ))
     }
 
