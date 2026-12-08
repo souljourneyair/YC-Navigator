@@ -54,6 +54,46 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun parsesRelativeLinksAgainstTheSecondarySitemapHost() {
+        val html = """<ul><li><a href="/rnkcdr/?lang=en">Conditional Routes</a></li></ul>"""
+
+        val result = AipMenuRepository.parseSitemap(
+            html,
+            "https://post.caica.ru/map_sait/?lang=en"
+        )
+
+        assertEquals("https://post.caica.ru/rnkcdr/?lang=en", result.single().url)
+    }
+
+    @Test
+    fun extractsOnlyConfirmedPublicSupplementaryCatalogues() {
+        val nodes = listOf(
+            AipMenuNode("1", "CDR", "https://post.caica.ru/rnkcdr/?lang=en"),
+            AipMenuNode("2", "Database bulletins", "https://post.caica.ru/dnlddb_map/?lang=en"),
+            AipMenuNode("3", "Local airway bulletins", "https://post.caica.ru/dnlddb_mvl/?lang=en"),
+            AipMenuNode("4", "Operational RNK updates", "https://post.caica.ru/OperRNC/?lang=en"),
+            AipMenuNode("5", "Personal folders", "https://post.caica.ru/personal/?lang=en")
+        )
+
+        val result = AipMenuRepository.extractPublicSupplementaryResources(nodes)
+
+        assertEquals(
+            setOf("/rnkcdr/", "/dnlddb_map/", "/dnlddb_mvl/", "/OperRNC/".lowercase()),
+            result.map { java.net.URL(it.url).path.lowercase() }.toSet()
+        )
+    }
+
+    @Test
+    fun detectsPdfDownloadsByMimeTypeOrContentDisposition() {
+        assertTrue(isPdfDownload("https://post.caica.ru/download?id=123", "application/pdf"))
+        assertTrue(isPdfDownload(
+            "https://post.caica.ru/download?id=123",
+            contentDisposition = """attachment; filename="chart.pdf""""
+        ))
+        assertTrue(isPdfDownload("https://post.caica.ru/files/chart.pdf?download=1"))
+    }
+
+    @Test
     fun acceptsTrustedCaicaSubdomainsForPublicBranches() {
         val html = """<ul><li><a href="https://post.caica.ru/rnkcdr/?lang=en">RNK Chart Collections</a></li></ul>"""
 
