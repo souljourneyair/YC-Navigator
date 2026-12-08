@@ -81,13 +81,21 @@ private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
 
 internal fun isProtectedCaicaUrl(url: String?): Boolean {
     if (url.isNullOrBlank()) return false
-    // URI.path decodes percent-encoded path characters; normalize() also
-    // resolves literal dot segments before checking protected folder names.
-    val uri = runCatching { java.net.URI(url).normalize() }.getOrNull() ?: return false
-    if (!isTrustedCaicaHost(uri.host.orEmpty())) return false
+    val parsedUrl = runCatching { URL(url) }.getOrNull() ?: return false
+    if (!isTrustedCaicaHost(parsedUrl.host)) return false
+    // Decode path segments before checking them. Repeat to catch nested
+    // percent-encoding without letting malformed query strings bypass the guard.
+    var path = parsedUrl.path
+    repeat(3) {
+        val decoded = runCatching {
+            java.net.URLDecoder.decode(path.replace("+", "%2B"), Charsets.UTF_8.name())
+        }.getOrNull() ?: return@repeat
+        if (decoded == path) return@repeat
+        path = decoded
+    }
     // Official AIP folders require registration; personal folders require
     // an assigned folder number and are not anonymous public resources.
-    return uri.path.orEmpty().split('/').any { segment ->
+    return path.split('/').any { segment ->
         segment.equals("ANI_Official", ignoreCase = true) ||
             segment.equals("person", ignoreCase = true) ||
             segment.equals("personal", ignoreCase = true)
