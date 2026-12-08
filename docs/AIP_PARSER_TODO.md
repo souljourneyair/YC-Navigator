@@ -104,7 +104,7 @@ Official source pages:
 - https://aip.caica.ru/DocAni/?lang=en
 - https://aip.caica.ru/map_sait/?lang=en
 
-Important access limitation: the English CAICA download page explicitly states that access to information in the Official Aeronautical Information folders is available only to registered users. Treat this as a confirmed registration requirement for those download folders; do not assume anonymous PDF access. Verify the login flow and permissions in the app before claiming authenticated access works.
+Access policy: AIP Parser must use only content that is available publicly without signing in. Do not implement login, registration, credential storage, or authenticated-session handling. If a CAICA folder or document requires registration, do not access it; show a clear unavailable/public-access message and continue with other public branches. The CAICA English Download page explicitly states that Official Aeronautical Information folders are available only to registered users, so those protected folders are outside the parser's scope unless CAICA also exposes a separate anonymous public copy.
 
 ## Технические принципы
 
@@ -130,5 +130,5 @@ Important access limitation: the English CAICA download page explicitly states t
 
 
 - **2026-12-08** — Rechecked the live English CAICA Products and Download pages. The Products page continues to list the broad publication catalogue (AIP, AIRAC sets, RNAV coding-data manuals, AIP SUP, AIC, NOTAM, Obstacles Manual and personal folders). The English Download page explicitly says that access to Official Aeronautical Information folders is available only to registered users. This is stronger evidence than the earlier tentative wording; the app must not present protected downloads as anonymously available.
-- **2026-12-08** — Hardened PDF retrieval: validate the PDF signature, use a SHA-256 cache key, write to a temporary file before caching, and manually handle a limited number of redirects. Each redirect must remain HTTPS on a CAICA host, and session cookies are obtained for the current trusted URL only; cookies are not forwarded to off-domain redirects.
+- **2026-12-08** — Hardened PDF retrieval: validate the PDF signature, use a SHA-256 cache key, write to a temporary file before caching, and manually handle a limited number of redirects. Each redirect must remain HTTPS on a CAICA host. PDF requests do not attach session cookies or credentials; only anonymously accessible public PDFs are accepted.
 - **2026-12-08** — GitHub Actions for commit `c52dad4` completed successfully: Android build and Android update-system checks. Additional redirect-hardening changes were committed afterwards and require their own CI run.
