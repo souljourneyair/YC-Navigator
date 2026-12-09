@@ -212,3 +212,23 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 
 - **2026-12-09 — Первый этап извлечения меню из реальных фреймов.** После загрузки исходного frameset `eng.htm` WebView теперь выполняет JavaScript, который обходит главную страницу и доступные same-origin дочерние фреймы, собирает ссылки с текстовыми названиями и передаёт их в нативное боковое меню. Добавлена фильтрация ссылок: только HTTP/HTTPS CAICA, без персональных путей; PDF не попадают в дерево навигации. Добавлен unit-тест преобразования результата JS в список меню. Это пока плоский список ссылок, не иерархическое дерево: следующим шагом необходимо получить и сохранить вложенность исходных `UL/LI` и проверить фактическую доступность фреймов на устройстве. Коммиты: `90ae3b31`, `8cb853ba`.
+
+
+## Current implementation status — 2026-12-09
+
+- [x] Use the exact user-provided entry point: `https://www.caica.ru/ANI_Official/Aip/html/eng.htm`.
+- [x] Keep the original CAICA frameset in the WebView; do not substitute the unrelated sitemap catalogues.
+- [x] Permit CAICA HTTP/HTTPS frame navigation while keeping external hosts and personal folders blocked.
+- [x] Keep JavaScript, DOM storage and cookies available in the WebView so a CAICA CAPTCHA, if presented, can be completed manually by the user. No CAPTCHA bypass or automated authentication.
+- [x] Extract navigation from accessible same-origin frames and convert the result into native menu nodes.
+- [x] Preserve nested navigation levels from the source UL/LI lists instead of flattening all anchors.
+- [x] Ignore PDF links in the navigation tree; PDFs continue through the existing download and PDF-viewer flow.
+- [x] Avoid replacing the complete menu with a partial menu from an individual subframe callback.
+- [x] Add a unit test for a three-level navigation tree and filtering of a protected personal-folder child.
+- [ ] Verify on a physical Android device that CAICA's live frames expose the expected nested navigation tree and that all sections can be opened.
+- [ ] Verify manually that a CAPTCHA, if CAICA presents one, is interactive and can be completed in the embedded WebView.
+- [ ] Verify public HTML pages and PDF documents from multiple AIP sections, not only ULLI.
+- [ ] Run and inspect both GitHub Actions workflows for the latest branch HEAD; do not treat earlier green runs as validation of these changes.
+- [ ] After CI and device verification, review the full menu for missing branches, duplicate labels, broken links and layout issues.
+
+**Important source rule:** The menu source is only the exact frameset URL above. The former sitemap-based implementation and supplementary sitemap catalogues are historical work and must not be used as alternate menu sources for this feature.
