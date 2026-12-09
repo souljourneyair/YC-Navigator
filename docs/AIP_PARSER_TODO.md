@@ -323,3 +323,17 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [ ] Verify on a physical Android device that Download opens the system save dialog and the saved PDF can be opened from the selected location.
 
 - **2026-12-09 — Download action implemented.** The viewer reuses its cached PDF rather than downloading it a second time. The system document picker lets the user choose Downloads or another destination; the app copies the original PDF bytes and confirms the result. Device verification is pending.
+
+
+## Подготовка релиза 3.0 — 2026-12-09
+
+- [x] Установить `versionName = "3.0"` и увеличить `versionCode` с 11 до 12.
+- [x] Сохранить существующую конфигурацию release signing без изменения keystore, alias или паролей.
+- [x] Переименовать debug CI artifact в `YC-navigator-3.0-debug`.
+- [x] Сохранить release pipeline с проверкой SHA-256 сертификата, совпадающего с сертификатом установленной версии 2.7.
+- [ ] Прогнать оба Android GitHub Actions workflow на версии 3.0.
+- [ ] После пользовательского решения слить PR #17 в `main`; только после этого допустим релизный тег `v3.0`, поскольку release workflow проверяет, что tagged commit является предком `main`.
+- [ ] После появления тега `v3.0` проверить подписанный APK, совпадение сертификата, версию и SHA-256; проверить обновление через штатный updater.
+- [ ] Обновить `version.json` только в рамках успешной публикации релиза: не объявлять 3.0 доступной до фактической загрузки APK.
+
+**Важно:** GitHub Release не создаётся автоматически в рамках подготовки. Существующий release workflow публикует его только при push тега `v*` на commit, уже вошедший в `main`. Текущая конфигурация сохраняет проверку исходного сертификата подписи; signing secrets/keystore не изменялись.
