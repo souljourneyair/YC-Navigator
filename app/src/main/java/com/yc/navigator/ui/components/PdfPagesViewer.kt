@@ -38,6 +38,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -105,7 +106,8 @@ fun PdfPagesViewer(
     pageNavigationKey: Int = 0,
     bookmarkedPages: Set<Int> = emptySet(),
     nextBookmarkNumber: Int = 1,
-    onToggleBookmark: (Int, String) -> Unit = { _, _ -> }
+    onToggleBookmark: (Int, String) -> Unit = { _, _ -> },
+    onDownload: (() -> Unit)? = null
 ) {
     var pages by remember(file.path) { mutableStateOf<List<Bitmap>>(emptyList()) }
     var loading by remember(file.path) { mutableStateOf(true) }
@@ -560,6 +562,14 @@ fun PdfPagesViewer(
                                 Icons.Filled.Search,
                                 contentDescription = stringResource(R.string.pdf_search)
                             )
+                        }
+                        if (onDownload != null) {
+                            IconButton(onClick = { onDownload.invoke() }) {
+                                Icon(
+                                    Icons.Filled.Download,
+                                    contentDescription = stringResource(R.string.pdf_download)
+                                )
+                            }
                         }
                     }
                 }
