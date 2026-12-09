@@ -141,6 +141,19 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun blocksDeeplyEncodedAndMalformedProtectedPaths() {
+        assertTrue(isProtectedCaicaUrl(
+            "https://aip.caica.ru/%2525252541NI%252525255FOfficial/Aip/"
+        ))
+        assertTrue(isProtectedCaicaUrl(
+            "https://post.caica.ru/%70erson/?lang=en"
+        ))
+        assertTrue(isProtectedCaicaUrl(
+            "https://aip.caica.ru/ANI_Official%2/Aip/"
+        ))
+    }
+
+    @Test
     fun decodesHtmlEscapedQuerySeparators() {
         val html = """<ul><li><a href="/files/current.pdf?lang=en&amp;download=1">Current PDF</a></li></ul>"""
 
