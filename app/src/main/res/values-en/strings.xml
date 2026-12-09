@@ -468,6 +468,9 @@
     <string name="help_calculations_content">• δn = δ − ΔM ± 180°.\n• Wind angle = δn − MT.\n• Drift = asin(U · sin(wind angle) / TAS).\n• MH = MT − drift.\n• GS — ground speed from the wind triangle.\n• t = Dist / GS × 60, rounded up to the minute.\n• Q calc — from the Q60 reserve upwards along the route using q/h and leg times.\n• Safe alt. corr. = 100 + obstacle − ((t0 − 15) / 300) · (100 + obstacle).</string>
     <string name="help_disclaimer">This help is for reference only and does not replace official documents, aircraft manuals or applicable regulations. Verify all calculations before flight.</string>
     <string name="pdf_search">Search in document</string>
+    <string name="pdf_download">Download PDF</string>
+    <string name="pdf_download_saved">PDF saved successfully</string>
+    <string name="pdf_download_error">Could not save PDF</string>
     <string name="pdf_search_hint">Enter a word or phrase</string>
     <string name="pdf_search_loading">Preparing search…</string>
     <string name="pdf_search_error">Could not read PDF text</string>
