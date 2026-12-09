@@ -3,9 +3,9 @@
 ## Цель
 
 Добавить в YC Navigator отдельный раздел **«AIP Parser»** для просмотра аэронавигационной публикации CAICA:
-https://www.caica.ru/common/AirInter/validaip/html/eng.htm
+https://www.caica.ru/ANI_Official/Aip/html/eng.htm
 
-На первом этапе это встроенный браузер структуры AIP, а не загрузчик и объединитель PDF. Пользователь перемещается по разделам сайта внутри приложения и открывает выбранное содержимое, не покидая YC Navigator.
+Это встроенный браузер структуры AIP для навигации по сайту и открытия отдельных HTML-страниц и PDF. Пользователь перемещается по разделам сайта внутри приложения и открывает выбранное содержимое, не покидая YC Navigator.
 
 ## Согласованный пользовательский сценарий
 
@@ -58,16 +58,6 @@ https://www.caica.ru/common/AirInter/validaip/html/eng.htm
 - [ ] Убедиться, что выход из AIP Parser и системная кнопка «Назад» работают ожидаемо.
 - [x] Запустить unit-тесты и сборку Android APK в GitHub Actions: оба workflow (`Android build` и `Android update-system checks`) успешно завершились для исходного коммита `360a2087` и актуального на тот момент HEAD `61619b5` (unit tests, APK build, version/artifact checks и artifact upload).
 - [ ] Проверить работу на устройстве и оформить результаты в этом TODO. Отдельно убедиться, что закрытые регистрацией разделы корректно пропускаются.
-
-### Этап 5. Возможное расширение: сборка единого PDF аэродрома
-Это отдельный последующий этап; он не входит в первый вариант AIP Parser.
-- [ ] Составить список PDF выбранного аэродрома, например ULLI.
-- [ ] Определить корректный порядок документов по структуре AIP.
-- [ ] Скачать исходные PDF без преобразования страниц в изображения.
-- [ ] Объединять PDF с сохранением исходного качества, текста и векторной графики.
-- [ ] По возможности сохранять существующие закладки и создавать общую навигацию.
-- [ ] Проверять полноту сборки, число страниц, даты/редакции и ошибки загрузки.
-- [ ] Не выдавать неполный или смешанный по редакциям комплект за актуальный.
 
 ## Результаты исследования источника
 
@@ -215,6 +205,8 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 
 ## Current implementation status — 2026-12-09
+
+**Out of scope — permanently excluded:** combining, concatenating or merging multiple PDF files into one document. Do not implement or plan PDF-merging functionality. The parser opens individual source pages and individual PDF files only.
 
 - [x] Use the exact user-provided entry point: `https://www.caica.ru/ANI_Official/Aip/html/eng.htm`.
 - [x] Keep the original CAICA frameset in the WebView; do not substitute the unrelated sitemap catalogues.
