@@ -116,6 +116,7 @@ fun PdfPagesViewer(
     var renderScale by remember(file.path) { mutableStateOf(BASE_RENDER_SCALE) }
     val renderMutex = remember(file.path) { Mutex() }
     val context = LocalContext.current
+    val downloadDescription = stringResource(R.string.pdf_download)
     val listState = rememberLazyListState()
     // Select the page with the largest visible vertical area in the viewport.
     // A small sliver of the previous page must not make it the active page.
@@ -568,7 +569,7 @@ fun PdfPagesViewer(
                                     text = "↓",
                                     fontSize = 24.sp,
                                     modifier = Modifier.semantics {
-                                        contentDescription = stringResource(R.string.pdf_download)
+                                        contentDescription = downloadDescription
                                     }
                                 )
                             }
