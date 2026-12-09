@@ -274,3 +274,12 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - **2026-12-09 — Повторное исправление coroutine scope pinch-обработчика.** Предыдущий вариант использовал `AwaitPointerEventScope` как `CoroutineScope`, из-за чего Kotlin отклонил `launch` и suspend-вызовы. Теперь дочерняя `CoroutineScope` создаётся из текущего coroutine context самого `pointerInput`; её Job остаётся привязан к жизненному циклу pointer input, а `Mutex` сериализует коррекции. Коммит: `65156f978d026aef6576a6591662c53efd3b9cd2`. Требуется повторный CI; фокус pinch на устройстве ещё не подтверждён.
 
 - **2026-12-09 — CI и debug APK после исправления pinch coroutine scope.** Оба workflow успешно завершились на HEAD `efde2a3d1cd0e612fe3a365b21fba668f8955b2e`: unit tests, Android debug APK build, APK existence/version checks и artifact upload прошли. Android build run `48358749767`, update-system checks run `48358749817`. Артефакт `YC-navigator-2.8`, ID `16311038717`; APK `app-debug.apk`, 52,582,352 байта, SHA-256 `095ae5da3e976c066f861af53cbb353154ea5897a5eb0492e830399b1f5abaaf`. Проверка поведения pinch zoom на физическом устройстве всё ещё обязательна.
+
+## Live search in the AIP menu — 2026-12-09
+
+- [x] Add a search field as the first element at the top of the AIP menu drawer.
+- [x] Filter the complete menu tree immediately as the user types, including nested sections and aerodrome entries such as ULLI.
+- [x] Show the matched menu item with its full parent path so duplicate or deeply nested labels remain understandable.
+- [x] Open matching HTML/PDF entries through the existing navigation flow; selecting a folder expands its path in the normal tree.
+- [x] Restore the normal AIP menu and its previous expanded state when the search query is cleared.
+- [ ] Verify live filtering, nested results, selection, and clearing the query on a physical Android device.
