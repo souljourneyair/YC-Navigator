@@ -249,7 +249,7 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [ ] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning; first attempt did not hold the document under the fingers in device testing.
 - [x] Process pinch events sequentially in the pointer-input coroutine instead of launching competing asynchronous correction jobs.
 - [x] Correct vertical LazyColumn anchor offset including the negative viewportStartOffset/content-padding convention, and account for the fixed 16 dp horizontal page inset when calculating the pinch focal point.
-- [ ] Run unit tests and both Android GitHub Actions workflows for the latest correction.
+- [ ] Run unit tests and both Android GitHub Actions workflows for the latest correction (the preceding run exposed a restricted-suspension-context compile error; latest serialization fix committed as `50969bdeb05925cc365e1d0bc7c502433717c301`).
 - [ ] Verify on a physical Android device that one tap shows both UI elements, the second tap hides both, and pinch zoom remains focused under the fingers.
 
 ## PDF bookmarks in AIP Parser — 2026-12-09
@@ -267,3 +267,5 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - **2026-12-09 — Повторное исправление pinch zoom после проверки пользователем.** Первая реализация не удерживала документ под пальцами. Убраны конкурирующие асинхронные задачи коррекции: каждое событие pinch теперь обрабатывается последовательно в pointer-input coroutine. Исправлен расчёт вертикального scroll offset для LazyColumn; горизонтальный расчёт учитывает фиксированный внутренний отступ страницы 16 dp. Реальная проверка на устройстве после новой сборки обязательна.
 
 - **2026-12-09 — Уточнение вертикальной геометрии pinch zoom.** При проверке семантики LazyColumn выяснено, что `scrollToItem` выравнивает элемент относительно края контента после верхнего padding, а `viewportStartOffset` при padding отрицательный. Исправлен знак этой поправки: целевой scroll offset рассчитывается как `-viewportStartOffset - desiredItemTop`. CI должен пройти уже на обновлённом HEAD.
+
+- **2026-12-09 — Исправление компиляции обработчика pinch.** CI выявил, что вызов suspend-callback напрямую из `awaitEachGesture` запрещён ограниченным coroutine scope. Вызов перенесён в `launch` scope самого `pointerInput`, а `Mutex` сериализует асинхронные коррекции. Коммит: `50969bdeb05925cc365e1d0bc7c502433717c301`. Повторный CI и проверка на устройстве ещё не выполнены.
