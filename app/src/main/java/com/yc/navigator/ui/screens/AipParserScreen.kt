@@ -242,6 +242,7 @@ fun AipParserScreen(languageTag: String) {
     var menuLoading by remember { mutableStateOf(true) }
     var menuError by remember { mutableStateOf<String?>(null) }
     var expandedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var savedExpandedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedTitle by rememberSaveable { mutableStateOf("AIP") }
     var selectedUrl by remember { mutableStateOf("") }
     var pdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
@@ -276,12 +277,13 @@ fun AipParserScreen(languageTag: String) {
         }.onSuccess { result ->
             menuItems = result
             val expansionPrefs = context.getSharedPreferences("aip_parser_menu_state", android.content.Context.MODE_PRIVATE)
-            expandedKeys = if (expansionPrefs.contains("expanded_keys")) {
+            savedExpandedKeys = if (expansionPrefs.contains("expanded_keys")) {
                 expansionPrefs.getStringSet("expanded_keys", emptySet())?.toSet().orEmpty()
             } else {
                 // First launch: every section, including Circulars, starts collapsed.
                 emptySet()
             }
+            expandedKeys = savedExpandedKeys
             if (result.isEmpty()) menuError = menuErrorText
         }.onFailure {
             menuError = it.localizedMessage ?: menuErrorText
@@ -486,9 +488,13 @@ fun AipParserScreen(languageTag: String) {
                                             val updatedKeys = if (key in expandedKeys) expandedKeys - key
                                             else expandedKeys + key
                                             expandedKeys = updatedKeys
+                                            // Persist only the user's explicit toggle. Search may have
+                                            // temporarily expanded other ancestors in expandedKeys.
+                                            savedExpandedKeys = if (key in expandedKeys) savedExpandedKeys - key
+                                            else savedExpandedKeys + key
                                             context.getSharedPreferences("aip_parser_menu_state", android.content.Context.MODE_PRIVATE)
                                                 .edit()
-                                                .putStringSet("expanded_keys", updatedKeys.toSet())
+                                                .putStringSet("expanded_keys", savedExpandedKeys.toSet())
                                                 .apply()
                                         },
                                         onSelect = { node ->
