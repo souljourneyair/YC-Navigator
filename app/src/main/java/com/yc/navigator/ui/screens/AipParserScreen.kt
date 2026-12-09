@@ -83,7 +83,6 @@ import java.nio.charset.Charset
 import kotlin.math.roundToInt
 
 private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
-private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/html/eng.htm"
 
 private data class AipMenuNode(
     val key: String,
@@ -244,12 +243,12 @@ fun AipParserScreen(languageTag: String) {
     var menuError by remember { mutableStateOf<String?>(null) }
     var expandedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
     var selectedTitle by rememberSaveable { mutableStateOf("AIP") }
-    var selectedUrl by rememberSaveable { mutableStateOf(AIP_HOME_URL) }
+    var selectedUrl by remember { mutableStateOf("") }
     var pdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfFile by remember { mutableStateOf<File?>(null) }
     var pdfLoading by remember { mutableStateOf(false) }
     var pdfError by remember { mutableStateOf<String?>(null) }
-    var webLoading by remember { mutableStateOf(true) }
+    var webLoading by remember { mutableStateOf(false) }
     var webError by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
@@ -646,6 +645,18 @@ fun AipParserScreen(languageTag: String) {
                             }
                         }
                     )
+                    selectedUrl.isBlank() -> {
+                        Box(
+                            modifier = Modifier.fillMaxSize(),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                text = "Select a page from Menu",
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                textAlign = TextAlign.Center
+                            )
+                        }
+                    }
                     else -> {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
