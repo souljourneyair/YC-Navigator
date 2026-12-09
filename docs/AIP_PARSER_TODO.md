@@ -246,9 +246,10 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 - [x] Make the viewer tools panel and zoom bar share one visibility state: the first tap shows both, the next tap hides both.
 - [x] Remove the zoom bar's independent three-second auto-hide timer.
-- [x] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning.
-- [x] Move the post-scale scroll correction into the viewer coroutine scope after the first CI compile exposed a restricted-suspension-context error.
-- [ ] Run unit tests and both Android GitHub Actions workflows for the corrected PR HEAD.
+- [ ] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning; first attempt did not hold the document under the fingers in device testing.
+- [x] Process pinch events sequentially in the pointer-input coroutine instead of launching competing asynchronous correction jobs.
+- [x] Correct vertical LazyColumn anchor offset and account for the fixed 16 dp horizontal page inset when calculating the pinch focal point.
+- [ ] Run unit tests and both Android GitHub Actions workflows for the latest correction.
 - [ ] Verify on a physical Android device that one tap shows both UI elements, the second tap hides both, and pinch zoom remains focused under the fingers.
 
 ## PDF bookmarks in AIP Parser — 2026-12-09
@@ -261,3 +262,6 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Keep AIP PDF bookmarks separate from the existing Documents section bookmarks. HTML page bookmarks are not part of this task.
 - [x] Run unit tests and both Android GitHub Actions workflows for the updated PR HEAD. Both workflows passed for commit `f8392a3b47015260d5f0a2881956aad8422518e1` (Android build run `48346809631`; update-system checks run `48346809792`). Debug APK artifact `YC-navigator-2.8`, artifact ID `16304649424`.
 - [ ] Verify on a physical Android device: add a bookmark, restart the app, open the bookmark list, navigate to the saved page, and confirm the top-bar button disappears after the last bookmark is removed.
+
+
+- **2026-12-09 — Повторное исправление pinch zoom после проверки пользователем.** Первая реализация не удерживала документ под пальцами. Убраны конкурирующие асинхронные задачи коррекции: каждое событие pinch теперь обрабатывается последовательно в pointer-input coroutine. Исправлен расчёт вертикального scroll offset для LazyColumn; горизонтальный расчёт учитывает фиксированный внутренний отступ страницы 16 dp. Реальная проверка на устройстве после новой сборки обязательна.
