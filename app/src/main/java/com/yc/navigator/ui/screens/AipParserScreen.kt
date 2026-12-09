@@ -150,6 +150,16 @@ private fun isTrustedCaicaHost(host: String): Boolean =
     host.equals("caica.ru", ignoreCase = true) ||
         host.endsWith(".caica.ru", ignoreCase = true)
 
+internal fun isAllowedCaicaBrowserUrl(url: String?): Boolean {
+    if (url.isNullOrBlank()) return false
+    val uri = runCatching { URL(url) }.getOrNull() ?: return false
+    val allowedScheme = uri.protocol.equals("https", true) ||
+        uri.protocol.equals("http", true)
+    return allowedScheme &&
+        isTrustedCaicaHost(uri.host) &&
+        !isProtectedCaicaUrl(url)
+}
+
 private fun isValidPdf(file: File): Boolean {
     if (!file.isFile || file.length() <= 5L) return false
     return runCatching {
@@ -637,6 +647,10 @@ fun AipParserScreen() {
                                     val cookieManager = android.webkit.CookieManager.getInstance()
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
+                                    // The legacy CAICA frameset may embed HTTP frames inside
+                                    // its HTTPS entry page. Compatibility mode allows those
+                                    // same-site legacy resources to render in WebView.
+                                    settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
                                     settings.builtInZoomControls = true
                                     settings.displayZoomControls = false
                                     settings.useWideViewPort = true
@@ -647,8 +661,7 @@ fun AipParserScreen() {
                                             request: WebResourceRequest?
                                         ): Boolean {
                                             val uri = request?.url ?: return false
-                                            if (!uri.scheme.equals("https", ignoreCase = true) ||
-                                                isProtectedCaicaUrl(uri.toString())) {
+                                            if (!isAllowedCaicaBrowserUrl(uri.toString())) {
                                                 return true
                                             }
                                             val target = uri.toString()
