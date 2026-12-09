@@ -192,6 +192,46 @@ private class MutableAipMenuNode(
     )
 }
 
+internal fun parseAipFrameLinksJson(encodedResult: String?): List<AipMenuNode> {
+    if (encodedResult.isNullOrBlank() || encodedResult == "null") return emptyList()
+    return runCatching {
+        val payload = org.json.JSONObject("""{"value":$encodedResult}""").getString("value")
+        val array = org.json.JSONArray(payload)
+        val seen = linkedSetOf<String>()
+        buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val title = item.optString("title").trim()
+                val url = item.optString("url").trim()
+                if (title.isBlank() || !isAllowedCaicaBrowserUrl(url) ||
+                    !seen.add(url) || url.substringBefore('?').endsWith(".pdf", true)) continue
+                add(AipMenuNode("frame-link-$index", title, url))
+            }
+        }
+    }.getOrDefault(emptyList())
+}
+
+private const val AIP_FRAME_LINKS_SCRIPT = """
+(function() {
+  var found = [], seenDocs = new Set();
+  function scan(win) {
+    try {
+      var doc = win.document;
+      if (!doc || seenDocs.has(doc.location.href)) return;
+      seenDocs.add(doc.location.href);
+      Array.prototype.forEach.call(doc.querySelectorAll('a[href]'), function(a) {
+        var href = a.href || '';
+        var title = (a.innerText || a.textContent || '').replace(/\\s+/g, ' ').trim();
+        if (title && href) found.push({title:title, url:href});
+      });
+      Array.prototype.forEach.call(win.frames, function(frame) { scan(frame); });
+    } catch (e) {}
+  }
+  scan(window);
+  return JSON.stringify(found);
+})()
+"""
+
 internal object AipMenuRepository {
     fun load(): List<AipMenuNode> = listOf(
         AipMenuNode(
@@ -681,6 +721,16 @@ fun AipParserScreen() {
                                             webLoading = false
                                             if (url != null && pdfUrl == null) selectedUrl = url
                                             onWebPageChanged.value(view?.canGoBack() == true)
+                                            // Read the real navigation anchors from the frameset and
+                                            // its same-origin child frames after the page has loaded.
+                                            view?.evaluateJavascript(AIP_FRAME_LINKS_SCRIPT) { result ->
+                                                val extracted = parseAipFrameLinksJson(result)
+                                                if (extracted.isNotEmpty()) {
+                                                    menuItems = extracted
+                                                    menuError = null
+                                                    expandedKeys = emptySet()
+                                                }
+                                            }
                                         }
 
                                         override fun onReceivedHttpError(
