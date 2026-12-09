@@ -432,7 +432,7 @@ fun PilotApp(viewModel: NavigatorViewModel = viewModel()) {
                     )
 
                     else -> when (menuPage) {
-                        "aip_parser" -> AipParserScreen()
+                        "aip_parser" -> AipParserScreen(languageTag = languageTag)
 
                         "conversions" -> ConversionsScreen(
                             languageTag = languageTag,
