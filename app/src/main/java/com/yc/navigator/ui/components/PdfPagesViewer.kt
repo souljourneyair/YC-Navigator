@@ -57,6 +57,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -80,6 +81,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yc.navigator.R
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -261,6 +263,7 @@ fun PdfPagesViewer(
         else -> BoxWithConstraints(modifier = modifier) {
             val viewportWidth = maxWidth
             val horizontalScroll = rememberScrollState()
+            val zoomScope = rememberCoroutineScope()
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -296,19 +299,21 @@ fun PdfPagesViewer(
                                     centroid.x
                                 ).roundToInt()
 
-                            zoom = newZoom
-                            // Wait for the wider/taller page layout before restoring the
-                            // document point that was beneath the pinch centroid.
-                            withFrameNanos { }
-                            horizontalScroll.scrollTo(
-                                targetX.coerceIn(0, horizontalScroll.maxValue)
-                            )
-                            if (anchorPage != null && anchorFraction != null && anchorItem != null) {
-                                val scaledOffset = anchorItem.size * anchorFraction * appliedFactor
-                                val targetScrollOffset = (
-                                    scaledOffset - centroid.y - viewportStart
-                                    ).roundToInt()
-                                listState.scrollToItem(anchorPage, targetScrollOffset)
+                            zoomScope.launch {
+                                zoom = newZoom
+                                // Wait for the wider/taller page layout before restoring the
+                                // document point that was beneath the pinch centroid.
+                                withFrameNanos { }
+                                horizontalScroll.scrollTo(
+                                    targetX.coerceIn(0, horizontalScroll.maxValue)
+                                )
+                                if (anchorPage != null && anchorFraction != null && anchorItem != null) {
+                                    val scaledOffset = anchorItem.size * anchorFraction * appliedFactor
+                                    val targetScrollOffset = (
+                                        scaledOffset - centroid.y - viewportStart
+                                        ).roundToInt()
+                                    listState.scrollToItem(anchorPage, targetScrollOffset)
+                                }
                             }
                         }
                     }
@@ -628,7 +633,7 @@ private fun ZoomBar(
 }
 
 private fun Modifier.pinchToZoom(
-    onZoom: suspend (Float, Offset, Offset) -> Unit
+    onZoom: (Float, Offset, Offset) -> Unit
 ): Modifier = pointerInput(Unit) {
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
