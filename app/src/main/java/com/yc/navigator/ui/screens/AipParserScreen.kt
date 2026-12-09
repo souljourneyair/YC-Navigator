@@ -760,14 +760,17 @@ fun AipParserScreen() {
                                             webLoading = false
                                             if (url != null && pdfUrl == null) selectedUrl = url
                                             onWebPageChanged.value(view?.canGoBack() == true)
-                                            // Read the real navigation anchors from the frameset and
-                                            // its same-origin child frames after the page has loaded.
-                                            view?.evaluateJavascript(AIP_FRAME_LINKS_SCRIPT) { result ->
-                                                val extracted = parseAipFrameLinksJson(result)
-                                                if (extracted.isNotEmpty()) {
-                                                    menuItems = extracted
-                                                    menuError = null
-                                                    expandedKeys = emptySet()
+                                            // Extract once the selected top-level page has finished.
+                                            // Subframe callbacks must not replace the complete menu
+                                            // with a partial tree from an individual frame.
+                                            if (url == selectedUrl || url == AIP_HOME_URL) {
+                                                view?.evaluateJavascript(AIP_FRAME_LINKS_SCRIPT) { result ->
+                                                    val extracted = parseAipFrameLinksJson(result)
+                                                    if (extracted.isNotEmpty()) {
+                                                        menuItems = extracted
+                                                        menuError = null
+                                                        expandedKeys = emptySet()
+                                                    }
                                                 }
                                             }
                                         }
