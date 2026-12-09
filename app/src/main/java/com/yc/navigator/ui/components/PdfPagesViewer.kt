@@ -80,7 +80,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yc.navigator.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -643,7 +645,7 @@ private fun ZoomBar(
 private fun Modifier.pinchToZoom(
     onZoom: suspend (Float, Offset, Offset) -> Unit
 ): Modifier = pointerInput(Unit) {
-    val gestureScope = this
+    val gestureScope = CoroutineScope(currentCoroutineContext())
     val zoomMutex = Mutex()
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
