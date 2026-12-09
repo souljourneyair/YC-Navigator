@@ -693,7 +693,7 @@ fun AipParserScreen(languageTag: String) {
                                 }
                                 saveAipBookmarks(updated)
                             }
-                        }
+                        },
                         onDownload = {
                             pdfFile?.let { sourceFile ->
                                 pendingDownloadFile = sourceFile
