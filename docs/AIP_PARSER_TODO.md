@@ -247,7 +247,8 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Make the viewer tools panel and zoom bar share one visibility state: the first tap shows both, the next tap hides both.
 - [x] Remove the zoom bar's independent three-second auto-hide timer.
 - [x] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning.
-- [ ] Run unit tests and both Android GitHub Actions workflows for the updated PR HEAD.
+- [x] Move the post-scale scroll correction into the viewer coroutine scope after the first CI compile exposed a restricted-suspension-context error.
+- [ ] Run unit tests and both Android GitHub Actions workflows for the corrected PR HEAD.
 - [ ] Verify on a physical Android device that one tap shows both UI elements, the second tap hides both, and pinch zoom remains focused under the fingers.
 
 ## PDF bookmarks in AIP Parser — 2026-12-09
