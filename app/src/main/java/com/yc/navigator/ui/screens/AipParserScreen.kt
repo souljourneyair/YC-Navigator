@@ -24,6 +24,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Bookmark
+import com.yc.navigator.data.AipPdfBookmark
+import com.yc.navigator.data.AipPdfBookmarkStore
+import java.util.UUID
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.Icon
@@ -201,6 +205,16 @@ fun AipParserScreen(languageTag: String) {
     var webError by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var showBookmarksDrawer by remember { mutableStateOf(false) }
+    val bookmarkStore = remember(context) { AipPdfBookmarkStore(context) }
+    var aipBookmarks by remember(bookmarkStore) { mutableStateOf(bookmarkStore.load()) }
+    var initialPdfPage by rememberSaveable { mutableStateOf(0) }
+    var pageNavigationKey by rememberSaveable { mutableStateOf(0) }
+
+    fun saveAipBookmarks(updated: List<AipPdfBookmark>) {
+        aipBookmarks = updated
+        bookmarkStore.save(updated)
+    }
 
     suspend fun loadMenu() {
         menuLoading = true
@@ -252,6 +266,8 @@ fun AipParserScreen(languageTag: String) {
 
     val onPdfRequested = rememberUpdatedState<(String) -> Unit> { url ->
         selectedTitle = url.substringAfterLast('/').substringBefore('?').ifBlank { "PDF" }
+        initialPdfPage = 0
+        pageNavigationKey += 1
         pdfUrl = url
         webView?.stopLoading()
     }
@@ -294,12 +310,52 @@ fun AipParserScreen(languageTag: String) {
                         .padding(horizontal = 12.dp)
                 ) {
                     Text(
-                        text = menuTitle,
+                        text = if (showBookmarksDrawer) stringResource(R.string.aip_parser_bookmarks) else menuTitle,
                         style = MaterialTheme.typography.titleLarge,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 18.dp)
                     )
                     androidx.compose.material3.HorizontalDivider()
                     when {
+                        showBookmarksDrawer -> {
+                            if (aipBookmarks.isEmpty()) {
+                                Text(
+                                    stringResource(R.string.aip_parser_bookmarks_empty),
+                                    modifier = Modifier.padding(16.dp),
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            } else {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                                ) {
+                                    aipBookmarks.forEach { bookmark ->
+                                        TextButton(
+                                            onClick = {
+                                                selectedTitle = bookmark.pdfTitle
+                                                initialPdfPage = bookmark.pageIndex
+                                                pageNavigationKey += 1
+                                                pdfError = null
+                                                pdfUrl = bookmark.pdfUrl
+                                                scope.launch { drawerState.close() }
+                                            },
+                                            modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp)
+                                        ) {
+                                            Column(Modifier.fillMaxWidth()) {
+                                                Text(
+                                                    bookmark.title,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                    fontWeight = FontWeight.Medium
+                                                )
+                                                Text(
+                                                    "${bookmark.pdfTitle} · ${stringResource(R.string.aip_parser_bookmark_page, bookmark.pageIndex + 1)}",
+                                                    style = MaterialTheme.typography.bodySmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                )
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
                         menuLoading -> Box(
                             modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
@@ -330,6 +386,8 @@ fun AipParserScreen(languageTag: String) {
                                 onSelect = { node ->
                                     selectedTitle = node.title
                                     if (node.url.endsWith(".pdf", ignoreCase = true)) {
+                                        initialPdfPage = 0
+                                        pageNavigationKey += 1
                                         pdfUrl = node.url
                                     } else if (node.url.isNotBlank()) {
                                         pdfUrl = null
@@ -354,7 +412,10 @@ fun AipParserScreen(languageTag: String) {
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    TextButton(onClick = { scope.launch { drawerState.open() } }) {
+                    TextButton(onClick = {
+                        showBookmarksDrawer = false
+                        scope.launch { drawerState.open() }
+                    }) {
                         Icon(Icons.Filled.Menu, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
                         Text(stringResource(R.string.aip_parser_menu))
@@ -366,6 +427,17 @@ fun AipParserScreen(languageTag: String) {
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f).padding(start = 8.dp)
                     )
+                    if (aipBookmarks.isNotEmpty()) {
+                        IconButton(onClick = {
+                            showBookmarksDrawer = true
+                            scope.launch { drawerState.open() }
+                        }) {
+                            Icon(
+                                Icons.Filled.Bookmark,
+                                contentDescription = stringResource(R.string.aip_parser_bookmarks)
+                            )
+                        }
+                    }
                 }
             }
 
@@ -389,7 +461,38 @@ fun AipParserScreen(languageTag: String) {
                     }
                     pdfUrl != null && pdfFile != null -> PdfPagesViewer(
                         file = pdfFile!!,
-                        modifier = Modifier.fillMaxSize()
+                        modifier = Modifier.fillMaxSize(),
+                        initialPage = initialPdfPage,
+                        pageNavigationKey = pageNavigationKey,
+                        bookmarkedPages = aipBookmarks
+                            .filter { it.pdfUrl == pdfUrl }
+                            .map { it.pageIndex }
+                            .toSet(),
+                        nextBookmarkNumber = aipBookmarks.count { it.pdfUrl == pdfUrl } + 1,
+                        onToggleBookmark = { pageIndex, title ->
+                            val targetUrl = pdfUrl.orEmpty()
+                            if (targetUrl.isNotBlank()) {
+                                val existing = aipBookmarks.firstOrNull {
+                                    it.pdfUrl == targetUrl && it.pageIndex == pageIndex
+                                }
+                                val updated = if (title.isBlank()) {
+                                    aipBookmarks.filterNot { it.id == existing?.id }
+                                } else if (existing != null) {
+                                    aipBookmarks.map {
+                                        if (it.id == existing.id) it.copy(title = title) else it
+                                    }
+                                } else {
+                                    aipBookmarks + AipPdfBookmark(
+                                        id = UUID.randomUUID().toString(),
+                                        pdfUrl = targetUrl,
+                                        pdfTitle = selectedTitle,
+                                        pageIndex = pageIndex,
+                                        title = title
+                                    )
+                                }
+                                saveAipBookmarks(updated)
+                            }
+                        }
                     )
                     else -> {
                         AndroidView(
