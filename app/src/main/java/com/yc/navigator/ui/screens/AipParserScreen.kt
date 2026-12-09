@@ -96,7 +96,11 @@ private fun searchAipMenu(nodes: List<AipMenuNode>, query: String): List<AipMenu
     fun visit(items: List<AipMenuNode>, ancestors: List<AipMenuNode>) {
         items.forEach { node ->
             val path = ancestors + node
-            if (node.title.contains(needle, ignoreCase = true)) {
+            // Search both the visible menu label and its linked CAICA path;
+            // some aerodrome identifiers are present in the link target.
+            if (node.title.contains(needle, ignoreCase = true) ||
+                node.url.contains(needle, ignoreCase = true)
+            ) {
                 results += AipMenuSearchResult(
                     node = node,
                     breadcrumb = path.joinToString("  ›  ") { it.title },
