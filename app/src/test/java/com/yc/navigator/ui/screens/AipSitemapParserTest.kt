@@ -100,6 +100,48 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun parsesNestedNavigationTreeAndFiltersProtectedChildren() {
+        val json = """[
+            {
+                "title":"ENR",
+                "url":"https://www.caica.ru/ANI_Official/Aip/html/enr.htm",
+                "children":[
+                    {
+                        "title":"ENR 1",
+                        "url":"https://www.caica.ru/ANI_Official/Aip/html/enr1.htm",
+                        "children":[
+                            {
+                                "title":"ENR 1.1",
+                                "url":"https://www.caica.ru/ANI_Official/Aip/html/enr1_1.htm",
+                                "children":[]
+                            },
+                            {
+                                "title":"Personal folder",
+                                "url":"https://www.caica.ru/person/123/",
+                                "children":[]
+                            }
+                        ]
+                    }
+                ]
+            }
+        ]"""
+        val encoded = org.json.JSONObject().put("value", json).toString()
+        val result = parseAipFrameLinksJson(encoded.substringAfter("\"value\":").dropLast(1))
+
+        assertEquals(1, result.size)
+        assertEquals("ENR", result.single().title)
+        assertEquals("ENR 1", result.single().children.single().title)
+        assertEquals(
+            "ENR 1.1",
+            result.single().children.single().children.single().title
+        )
+        assertEquals(
+            "https://www.caica.ru/ANI_Official/Aip/html/enr1_1.htm",
+            result.single().children.single().children.single().url
+        )
+    }
+
+    @Test
     fun menuStartsFromTheExactOfficialAipFramesetUrl() {
         val root = AipMenuRepository.load().single()
         assertEquals("AIP", root.title)
