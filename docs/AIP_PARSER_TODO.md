@@ -285,8 +285,8 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Verify live filtering, nested results, selection, and clearing the query on a physical Android device (user-confirmed).
 - [x] When a search result is selected, expand its ancestor path, clear the query, keep the drawer open, scroll the target row into view, and mark it with a yellow outline.
 - [x] Verify automatic scrolling and yellow outline on a physical Android device (user-confirmed).
-- [ ] Position the selected row near the top of the menu viewport, leaving enough context to see its parent section, and hide the software keyboard after selection.
-- [ ] Verify the improved positioning and keyboard dismissal on a physical Android device.
+- [x] Position the selected row near the top of the menu viewport, leaving enough context to see its parent section, and hide the software keyboard after selection.
+- [x] Verify the improved positioning and keyboard dismissal on a physical Android device (user-confirmed).
 
 - **2026-12-09 — Улучшение перехода из поиска.** По отзыву пользователя, автопрокрутка и жёлтая рамка работают, но найденная строка может оставаться внизу под открытой клавиатурой. После выбора результата теперь скрывается экранная клавиатура и снимается фокус с поля поиска; целевая строка прокручивается примерно на 48 dp ниже верхнего края области дерева, чтобы по возможности оставить видимым родительский раздел. Реальная проверка нового поведения ожидается.
 
@@ -296,7 +296,7 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Remove the automatic WebView navigation on entering AIP Parser. The viewer now remains idle until the user selects an HTML page or PDF from the native menu.
 - [x] Start with the loading indicator disabled and show a neutral “Select a page from Menu” prompt instead of trying to open the obsolete default `/common/AirInter/validaip/html/eng.htm` URL.
 - [x] Keep the menu fetch independent; selecting a menu entry still opens its corresponding page through the existing WebView/PDF flow.
-- [ ] Run both Android GitHub Actions workflows and verify on a physical Android device that AIP Parser opens immediately without a viewer timeout, while menu navigation and HTML/PDF opening continue to work.
+- [x] Run both Android GitHub Actions workflows and verify on a physical Android device that AIP Parser opens immediately without a viewer timeout, while menu navigation and HTML/PDF opening continue to work (user-confirmed device check; CI runs 48379437498 and 48379437536).
 
 
 ## AIP Parser menu expansion persistence — 2026-12-09
@@ -304,7 +304,10 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Make every section collapsed on first launch, including Circulars.
 - [x] Persist the user's expanded/collapsed section keys locally and restore them after reopening AIP Parser or restarting the app.
 - [x] Keep search-result ancestor expansion transient; it does not overwrite the saved manual menu state.
-- [ ] Verify first-launch defaults, manual expand/collapse persistence, and restoration after app restart on a physical Android device.
+- [x] Verify first-launch defaults, manual expand/collapse persistence, and restoration after app restart on a physical Android device (user-confirmed).
 
 - **2026-12-09 — Persistent menu state.** Removed the automatic expansion of the first two root sections. The AIP menu now initializes collapsed when no saved preference exists, then stores the expanded-key set in app-private SharedPreferences whenever the user toggles a section. Search-driven expansion remains transient because only manual tree toggles write preferences. Physical-device verification is pending.
 
+
+
+- **2026-12-09 — Проверка пользователя и debug APK для обновлений меню/просмотрщика.** Пользователь подтвердил успешную проверку на физическом устройстве: скрытие клавиатуры и подъём найденной строки, отсутствие стартового тайм-аута просмотрщика, сворачивание всех разделов при первом запуске и сохранение состояния раскрытия после повторного входа/перезапуска. Для HEAD `22ec4763dcfcc6f1edacbe7972a01301c3501d04` оба GitHub Actions workflow завершились успешно: Android build (`48379437498`) и Android update-system checks (`48379437536`). Debug artifact `YC-navigator-2.8`, ID `16320434501`; ZIP SHA-256 `611cb5979a1b22156e5b8b85b04f7380e287f4592c837955bcea0d165041d0a9`; APK SHA-256 `0ddac2da15fdc3d12781b9bf80577d03fd5f0045295cc5abd80b45d35b2f2eda`.
