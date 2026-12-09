@@ -454,33 +454,30 @@ fun AipParserScreen() {
     var menuLoading by remember { mutableStateOf(true) }
     var menuError by remember { mutableStateOf<String?>(null) }
     var expandedKeys by remember { mutableStateOf<Set<String>>(emptySet()) }
-    var selectedTitle by rememberSaveable { mutableStateOf("AIP") }
-    var selectedUrl by rememberSaveable { mutableStateOf(AIP_HOME_URL) }
+    var selectedTitle by rememberSaveable { mutableStateOf("Select a section") }
+    var selectedUrl by rememberSaveable { mutableStateOf("") }
     var pdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfFile by remember { mutableStateOf<File?>(null) }
     var pdfLoading by remember { mutableStateOf(false) }
     var pdfError by remember { mutableStateOf<String?>(null) }
-    var webLoading by remember { mutableStateOf(true) }
+    var webLoading by remember { mutableStateOf(false) }
     var webError by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
+    var menuWebView by remember { mutableStateOf<WebView?>(null) }
 
-    suspend fun loadMenu() {
+    fun loadMenu() {
         menuLoading = true
         menuError = null
-        runCatching {
-            withContext(Dispatchers.IO) { AipMenuRepository.load() }
-        }.onSuccess { result ->
-            menuItems = result
-            expandedKeys = result.take(2).map { it.key }.toSet()
-            if (result.isEmpty()) menuError = menuErrorText
-        }.onFailure {
-            menuError = it.localizedMessage ?: menuErrorText
+        menuItems = emptyList()
+        menuWebView?.let { sourceView ->
+            sourceView.stopLoading()
+            sourceView.loadUrl(AIP_HOME_URL)
+        } ?: run {
+            menuError = menuErrorText
+            menuLoading = false
         }
-        menuLoading = false
     }
-
-    LaunchedEffect(Unit) { loadMenu() }
 
     LaunchedEffect(pdfUrl) {
         val target = pdfUrl ?: return@LaunchedEffect
@@ -604,11 +601,15 @@ fun AipParserScreen() {
             webView?.stopLoading()
             webView?.destroy()
             webView = null
+            menuWebView?.stopLoading()
+            menuWebView?.destroy()
+            menuWebView = null
         }
     }
 
     ModalNavigationDrawer(
         drawerState = drawerState,
+        gesturesEnabled = false,
         drawerContent = {
             ModalDrawerSheet {
                 Column(
@@ -635,7 +636,7 @@ fun AipParserScreen() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Text(menuError ?: menuErrorText, color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { scope.launch { loadMenu() } }) {
+                            TextButton(onClick = { loadMenu() }) {
                                 Text("Retry")
                             }
                         }
@@ -673,6 +674,75 @@ fun AipParserScreen() {
         }
     ) {
         Column(Modifier.fillMaxSize()) {
+            // Load the CAICA frameset in an invisible WebView for menu extraction only.
+            // The original website navigation must never appear in the content viewer.
+            AndroidView(
+                modifier = Modifier.size(1.dp),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        visibility = android.view.View.INVISIBLE
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+                        webViewClient = object : WebViewClient() {
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val uri = request?.url ?: return false
+                                return !isAllowedCaicaBrowserUrl(uri.toString())
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
+                                if (view == null || url != AIP_HOME_URL) return
+                                view.postDelayed({
+                                    view.evaluateJavascript(AIP_FRAME_LINKS_SCRIPT) { result ->
+                                        val extracted = parseAipFrameLinksJson(result)
+                                        if (extracted.isNotEmpty()) {
+                                            menuItems = extracted
+                                            expandedKeys = emptySet()
+                                            menuError = null
+                                        } else {
+                                            menuError = menuErrorText
+                                        }
+                                        menuLoading = false
+                                    }
+                                }, 1200L)
+                            }
+
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: android.webkit.WebResourceError?
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    menuError = menuErrorText
+                                    menuLoading = false
+                                }
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                errorResponse: android.webkit.WebResourceResponse?
+                            ) {
+                                if (request?.isForMainFrame == true) {
+                                    menuError = menuErrorText
+                                    menuLoading = false
+                                }
+                            }
+                        }
+                        menuWebView = this
+                        loadUrl(AIP_HOME_URL)
+                    }
+                },
+                update = { },
+                onRelease = { sourceView ->
+                    sourceView.stopLoading()
+                    sourceView.destroy()
+                    if (menuWebView === sourceView) menuWebView = null
+                }
+            )
             Surface(color = MaterialTheme.colorScheme.surface, shadowElevation = 1.dp) {
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
@@ -715,6 +785,16 @@ fun AipParserScreen() {
                         file = pdfFile!!,
                         modifier = Modifier.fillMaxSize()
                     )
+                    selectedUrl.isBlank() -> Box(
+                        Modifier.fillMaxSize(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = "Select a section from Menu",
+                            style = MaterialTheme.typography.bodyLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
                     else -> {
                         AndroidView(
                             modifier = Modifier.fillMaxSize(),
@@ -760,19 +840,7 @@ fun AipParserScreen() {
                                             webLoading = false
                                             if (url != null && pdfUrl == null) selectedUrl = url
                                             onWebPageChanged.value(view?.canGoBack() == true)
-                                            // Extract once the selected top-level page has finished.
-                                            // Subframe callbacks must not replace the complete menu
-                                            // with a partial tree from an individual frame.
-                                            if (url == selectedUrl || url == AIP_HOME_URL) {
-                                                view?.evaluateJavascript(AIP_FRAME_LINKS_SCRIPT) { result ->
-                                                    val extracted = parseAipFrameLinksJson(result)
-                                                    if (extracted.isNotEmpty()) {
-                                                        menuItems = extracted
-                                                        menuError = null
-                                                        expandedKeys = emptySet()
-                                                    }
-                                                }
-                                            }
+                                            // Navigation extraction is handled by the hidden source WebView.
                                         }
 
                                         override fun onReceivedHttpError(
@@ -811,11 +879,11 @@ fun AipParserScreen() {
                                     webView = this
                                     cookieManager.setAcceptCookie(true)
                                     cookieManager.setAcceptThirdPartyCookies(this, true)
-                                    loadUrl(selectedUrl)
+                                    if (selectedUrl.isNotBlank()) loadUrl(selectedUrl)
                                 }
                             },
                             update = { view ->
-                                if (pdfUrl == null && view.url != selectedUrl) {
+                                if (selectedUrl.isNotBlank() && pdfUrl == null && view.url != selectedUrl) {
                                     view.loadUrl(selectedUrl)
                                 }
                             },
