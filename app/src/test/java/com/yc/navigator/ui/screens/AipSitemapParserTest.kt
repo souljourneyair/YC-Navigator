@@ -154,6 +154,38 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun limitsPdfDownloadsByActualStreamSize() {
+        val content = ByteArray(32) { it.toByte() }
+        val output = java.io.ByteArrayOutputStream()
+
+        val copied = copyAipPdfContentWithLimit(
+            content.inputStream(),
+            output,
+            maxBytes = 32L
+        )
+
+        assertEquals(32L, copied)
+        assertEquals(content.toList(), output.toByteArray().toList())
+    }
+
+    @Test
+    fun rejectsPdfDownloadsThatExceedTheConfiguredLimit() {
+        val content = ByteArray(33) { it.toByte() }
+        val output = java.io.ByteArrayOutputStream()
+
+        val error = runCatching {
+            copyAipPdfContentWithLimit(
+                content.inputStream(),
+                output,
+                maxBytes = 32L
+            )
+        }.exceptionOrNull()
+
+        assertTrue(error is IllegalStateException)
+        assertTrue(error?.message.orEmpty().contains("150 MB"))
+    }
+
+    @Test
     fun decodesHtmlEscapedQuerySeparators() {
         val html = """<ul><li><a href="/files/current.pdf?lang=en&amp;download=1">Current PDF</a></li></ul>"""
 
