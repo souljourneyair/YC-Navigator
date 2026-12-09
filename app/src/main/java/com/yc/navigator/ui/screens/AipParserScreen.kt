@@ -5,7 +5,10 @@ import android.text.Html
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
 import androidx.compose.foundation.ScrollState
@@ -247,6 +250,7 @@ fun AipParserScreen(languageTag: String) {
     var selectedUrl by remember { mutableStateOf("") }
     var pdfUrl by rememberSaveable { mutableStateOf<String?>(null) }
     var pdfFile by remember { mutableStateOf<File?>(null) }
+    var pendingDownloadFile by remember { mutableStateOf<File?>(null) }
     var pdfLoading by remember { mutableStateOf(false) }
     var pdfError by remember { mutableStateOf<String?>(null) }
     var webLoading by remember { mutableStateOf(false) }
@@ -293,6 +297,34 @@ fun AipParserScreen(languageTag: String) {
 
     val aipMenuSearchResults = remember(menuItems, aipMenuQuery) {
         searchAipMenu(menuItems, aipMenuQuery)
+    }
+
+    val createPdfDocument = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/pdf")
+    ) { destination ->
+        val sourceFile = pendingDownloadFile
+        pendingDownloadFile = null
+        if (destination != null && sourceFile != null && sourceFile.isFile) {
+            scope.launch {
+                val saveResult = runCatching {
+                    withContext(Dispatchers.IO) {
+                        val output = context.contentResolver.openOutputStream(destination, "w")
+                            ?: error("Unable to open destination")
+                        output.use { target ->
+                            sourceFile.inputStream().use { input -> input.copyTo(target) }
+                        }
+                    }
+                }
+                val message = if (saveResult.isSuccess) {
+                    R.string.pdf_download_saved
+                } else {
+                    R.string.pdf_download_error
+                }
+                Toast.makeText(context, context.getString(message), Toast.LENGTH_LONG).show()
+            }
+        } else if (destination != null) {
+            Toast.makeText(context, context.getString(R.string.pdf_download_error), Toast.LENGTH_LONG).show()
+        }
     }
 
     LaunchedEffect(languageTag) { loadMenu() }
@@ -660,6 +692,21 @@ fun AipParserScreen(languageTag: String) {
                                     )
                                 }
                                 saveAipBookmarks(updated)
+                            }
+                        }
+                        onDownload = {
+                            pdfFile?.let { sourceFile ->
+                                pendingDownloadFile = sourceFile
+                                val baseName = selectedTitle
+                                    .replace(Regex("""[\\/:*?"<>|]"""), "_")
+                                    .trim()
+                                    .ifBlank { "AIP_document" }
+                                val fileName = if (baseName.endsWith(".pdf", ignoreCase = true)) {
+                                    baseName
+                                } else {
+                                    "$baseName.pdf"
+                                }
+                                createPdfDocument.launch(fileName)
                             }
                         }
                     )
