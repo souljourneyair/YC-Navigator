@@ -38,7 +38,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -565,9 +564,12 @@ fun PdfPagesViewer(
                         }
                         if (onDownload != null) {
                             IconButton(onClick = { onDownload.invoke() }) {
-                                Icon(
-                                    Icons.Filled.Download,
-                                    contentDescription = stringResource(R.string.pdf_download)
+                                Text(
+                                    text = "↓",
+                                    fontSize = 24.sp,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = stringResource(R.string.pdf_download)
+                                    }
                                 )
                             }
                         }
