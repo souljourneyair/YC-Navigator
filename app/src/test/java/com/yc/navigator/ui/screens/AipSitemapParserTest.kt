@@ -66,6 +66,32 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun fallsBackToSecondaryPublicSitemapWhenPrimaryIsUnavailable() {
+        val secondaryUrl = "https://post.caica.ru/map_sait/?lang=en"
+        val secondaryHtml = """
+            <ul>
+              <li><a href="/rnkcdr/?lang=en">Conditional Routes</a></li>
+              <li><a href="/public/notice/?lang=en">Public Notice</a></li>
+              <li><a href="/ANI_Official/Aip/?lang=en">Registered AIP</a></li>
+            </ul>
+        """.trimIndent()
+
+        val result = AipMenuRepository.loadWith { requestedUrl ->
+            if (requestedUrl == "https://aip.caica.ru/map_sait/?lang=en") {
+                error("The primary AIP host returned HTTP 403")
+            }
+            assertEquals(secondaryUrl, requestedUrl)
+            AipMenuRepository.parseSitemap(secondaryHtml, secondaryUrl)
+        }
+
+        assertEquals(2, result.size)
+        assertEquals("Conditional Routes", result[0].title)
+        assertEquals("https://post.caica.ru/rnkcdr/?lang=en", result[0].url)
+        assertEquals("Public Notice", result[1].title)
+        assertTrue(result.none { it.title == "Registered AIP" })
+    }
+
+    @Test
     fun extractsOnlyConfirmedPublicSupplementaryCatalogues() {
         val nodes = listOf(
             AipMenuNode("1", "CDR", "https://post.caica.ru/rnkcdr/?lang=en"),
