@@ -311,3 +311,15 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 
 - **2026-12-09 — Проверка пользователя и debug APK для обновлений меню/просмотрщика.** Пользователь подтвердил успешную проверку на физическом устройстве: скрытие клавиатуры и подъём найденной строки, отсутствие стартового тайм-аута просмотрщика, сворачивание всех разделов при первом запуске и сохранение состояния раскрытия после повторного входа/перезапуска. Для HEAD `22ec4763dcfcc6f1edacbe7972a01301c3501d04` оба GitHub Actions workflow завершились успешно: Android build (`48379437498`) и Android update-system checks (`48379437536`). Debug artifact `YC-navigator-2.8`, ID `16320434501`; ZIP SHA-256 `611cb5979a1b22156e5b8b85b04f7380e287f4592c837955bcea0d165041d0a9`; APK SHA-256 `0ddac2da15fdc3d12781b9bf80577d03fd5f0045295cc5abd80b45d35b2f2eda`.
+
+
+## Save AIP PDF to device — 2026-12-09
+
+- [x] Add a Download icon to the PDF viewer's existing tools panel, alongside bookmarks and search; show it for AIP Parser PDFs only.
+- [x] Open Android's system Create Document picker with a sanitized PDF filename.
+- [x] Copy the already-downloaded PDF from the app cache to the user-selected destination without requesting broad storage permissions.
+- [x] Show a success or error message after the save operation.
+- [ ] Run both Android GitHub Actions workflows for the latest branch HEAD.
+- [ ] Verify on a physical Android device that Download opens the system save dialog and the saved PDF can be opened from the selected location.
+
+- **2026-12-09 — Download action implemented.** The viewer reuses its cached PDF rather than downloading it a second time. The system document picker lets the user choose Downloads or another destination; the app copies the original PDF bytes and confirms the result. Device verification is pending.
