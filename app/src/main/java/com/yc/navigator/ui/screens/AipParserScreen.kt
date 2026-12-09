@@ -485,12 +485,13 @@ fun AipParserScreen(languageTag: String) {
                                             }
                                         },
                                         onToggle = { key ->
-                                            val updatedKeys = if (key in expandedKeys) expandedKeys - key
+                                            val wasExpanded = key in expandedKeys
+                                            val updatedKeys = if (wasExpanded) expandedKeys - key
                                             else expandedKeys + key
                                             expandedKeys = updatedKeys
                                             // Persist only the user's explicit toggle. Search may have
                                             // temporarily expanded other ancestors in expandedKeys.
-                                            savedExpandedKeys = if (key in expandedKeys) savedExpandedKeys - key
+                                            savedExpandedKeys = if (wasExpanded) savedExpandedKeys - key
                                             else savedExpandedKeys + key
                                             context.getSharedPreferences("aip_parser_menu_state", android.content.Context.MODE_PRIVATE)
                                                 .edit()
