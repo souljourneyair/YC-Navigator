@@ -298,3 +298,13 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Keep the menu fetch independent; selecting a menu entry still opens its corresponding page through the existing WebView/PDF flow.
 - [ ] Run both Android GitHub Actions workflows and verify on a physical Android device that AIP Parser opens immediately without a viewer timeout, while menu navigation and HTML/PDF opening continue to work.
 
+
+## AIP Parser menu expansion persistence — 2026-12-09
+
+- [x] Make every section collapsed on first launch, including Circulars.
+- [x] Persist the user's expanded/collapsed section keys locally and restore them after reopening AIP Parser or restarting the app.
+- [x] Keep search-result ancestor expansion transient; it does not overwrite the saved manual menu state.
+- [ ] Verify first-launch defaults, manual expand/collapse persistence, and restoration after app restart on a physical Android device.
+
+- **2026-12-09 — Persistent menu state.** Removed the automatic expansion of the first two root sections. The AIP menu now initializes collapsed when no saved preference exists, then stores the expanded-key set in app-private SharedPreferences whenever the user toggles a section. Search-driven expansion remains transient because only manual tree toggles write preferences. Physical-device verification is pending.
+
