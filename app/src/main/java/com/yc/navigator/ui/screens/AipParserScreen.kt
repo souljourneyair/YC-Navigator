@@ -68,7 +68,7 @@ import java.nio.charset.Charset
 private const val AIP_BASE_URL = "https://aip.caica.ru/"
 private const val AIP_SITEMAP_URL = "https://aip.caica.ru/map_sait/?lang=en"
 private const val AIP_ADDITIONAL_SITEMAP_URL = "https://post.caica.ru/map_sait/?lang=en"
-private const val AIP_HOME_URL = "https://aip.caica.ru/DocAni/?lang=en"
+private const val AIP_HOME_URL = "https://www.caica.ru/ANI_Official/Aip/html/eng.htm"
 
 internal const val MAX_AIP_PDF_BYTES = 150L * 1024L * 1024L
 
@@ -122,11 +122,11 @@ internal fun isProtectedCaicaUrl(url: String?): Boolean {
             break
         }
     }
-    // Official AIP folders require registration; personal folders require
-    // an assigned folder number and are not anonymous public resources.
+    // The official AIP entry point is intentionally allowed: if CAICA presents
+    // a CAPTCHA, it must be rendered in WebView for the user to solve manually.
+    // Only personal folders remain excluded from automatic navigation/downloads.
     return path.split('/').any { segment ->
-        segment.equals("ANI_Official", ignoreCase = true) ||
-            segment.equals("person", ignoreCase = true) ||
+        segment.equals("person", ignoreCase = true) ||
             segment.equals("personal", ignoreCase = true)
     }
 }
@@ -404,7 +404,6 @@ fun AipParserScreen() {
     var webError by remember { mutableStateOf<String?>(null) }
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    val previousCookieAcceptance = remember { mutableStateOf<Boolean?>(null) }
 
     suspend fun loadMenu() {
         menuLoading = true
@@ -542,7 +541,6 @@ fun AipParserScreen() {
 
     DisposableEffect(Unit) {
         onDispose {
-            previousCookieAcceptance.value?.let { android.webkit.CookieManager.getInstance().setAcceptCookie(it) }
             webView?.stopLoading()
             webView?.destroy()
             webView = null
@@ -662,8 +660,9 @@ fun AipParserScreen() {
                             modifier = Modifier.fillMaxSize(),
                             factory = { viewContext ->
                                 WebView(viewContext).apply {
-                                    // This browser is strictly anonymous: do not accept or send
-                                    // site cookies, including cookies that could represent a session.
+                                    // CAICA may require an interactive CAPTCHA. Keep JavaScript,
+                                    // DOM storage and cookies enabled so the challenge can render
+                                    // and the user can complete it in this WebView.
                                     val cookieManager = android.webkit.CookieManager.getInstance()
                                     settings.javaScriptEnabled = true
                                     settings.domStorageEnabled = true
@@ -678,7 +677,6 @@ fun AipParserScreen() {
                                         ): Boolean {
                                             val uri = request?.url ?: return false
                                             if (!uri.scheme.equals("https", ignoreCase = true) ||
-                                                !isTrustedCaicaHost(uri.host.orEmpty()) ||
                                                 isProtectedCaicaUrl(uri.toString())) {
                                                 return true
                                             }
@@ -735,13 +733,8 @@ fun AipParserScreen() {
                                         }
                                     }
                                     webView = this
-                                    // Cookie acceptance is process-wide in Android WebView; remember
-                                    // the previous setting and restore it when this screen is disposed.
-                                    if (previousCookieAcceptance.value == null) {
-                                        previousCookieAcceptance.value = cookieManager.acceptCookie()
-                                    }
-                                    cookieManager.setAcceptCookie(false)
-                                    cookieManager.setAcceptThirdPartyCookies(this, false)
+                                    cookieManager.setAcceptCookie(true)
+                                    cookieManager.setAcceptThirdPartyCookies(this, true)
                                     loadUrl(selectedUrl)
                                 }
                             },
