@@ -8,8 +8,7 @@ import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.border
-import androidx.compose.foundation.relocation.BringIntoViewRequester
-import androidx.compose.foundation.relocation.bringIntoViewRequester
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -59,6 +58,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -76,6 +80,7 @@ import java.io.InputStreamReader
 import java.net.HttpURLConnection
 import java.net.URL
 import java.nio.charset.Charset
+import kotlin.math.roundToInt
 
 private const val AIP_BASE_URL = "https://www.caica.ru/common/AirInter/validaip/html/"
 private const val AIP_HOME_URL = "https://www.caica.ru/common/AirInter/validaip/html/eng.htm"
@@ -226,6 +231,9 @@ private object AipMenuRepository {
 fun AipParserScreen(languageTag: String) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val keyboardController = LocalSoftwareKeyboardController.current
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
     val drawerState = rememberDrawerState(DrawerValue.Closed)
     val menuTitle = stringResource(R.string.aip_parser_menu)
     val menuErrorText = stringResource(R.string.aip_parser_menu_error)
@@ -249,6 +257,8 @@ fun AipParserScreen(languageTag: String) {
     var aipMenuQuery by rememberSaveable { mutableStateOf("") }
     var highlightedMenuKey by rememberSaveable { mutableStateOf<String?>(null) }
     var pendingMenuScrollKey by remember { mutableStateOf<String?>(null) }
+    val menuTreeScrollState = rememberScrollState()
+    var menuTreeViewportTopPx by remember { mutableStateOf(0f) }
     val bookmarkStore = remember(context) { AipPdfBookmarkStore(context) }
     var aipBookmarks by remember(bookmarkStore) { mutableStateOf(bookmarkStore.load()) }
     var initialPdfPage by rememberSaveable { mutableStateOf(0) }
@@ -440,7 +450,13 @@ fun AipParserScreen(languageTag: String) {
                             )
                             if (aipMenuQuery.isBlank()) {
                                 Column(
-                                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                                    modifier = Modifier
+                                    .weight(1f)
+                                    .fillMaxWidth()
+                                    .onGloballyPositioned { coordinates ->
+                                        menuTreeViewportTopPx = coordinates.positionInRoot().y
+                                    }
+                                    .verticalScroll(menuTreeScrollState)
                                 ) {
                                     AipMenuTree(
                                         nodes = menuItems,
@@ -449,8 +465,17 @@ fun AipParserScreen(languageTag: String) {
                                         selectedUrl = selectedUrl,
                                         highlightedKey = highlightedMenuKey,
                                         pendingScrollKey = pendingMenuScrollKey,
-                                        onScrollTargetReached = { key ->
-                                            if (pendingMenuScrollKey == key) pendingMenuScrollKey = null
+                                        onScrollTargetPositioned = { key, rowTopInRoot ->
+                                            if (pendingMenuScrollKey == key) {
+                                                pendingMenuScrollKey = null
+                                                val rowTopInViewport = rowTopInRoot - menuTreeViewportTopPx
+                                                // Leave the selected row slightly below the viewport top so its parent remains visible.
+                                                val desiredTopPx = with(density) { 48.dp.toPx() }
+                                                val targetScroll = (menuTreeScrollState.value + rowTopInViewport - desiredTopPx)
+                                                    .roundToInt()
+                                                    .coerceAtLeast(0)
+                                                scope.launch { menuTreeScrollState.animateScrollTo(targetScroll) }
+                                            }
                                         },
                                         onToggle = { key ->
                                             expandedKeys = if (key in expandedKeys) expandedKeys - key
@@ -488,6 +513,8 @@ fun AipParserScreen(languageTag: String) {
                                         aipMenuSearchResults.forEach { result ->
                                             TextButton(
                                                 onClick = {
+                                                    keyboardController?.hide()
+                                                    focusManager.clearFocus()
                                                     val node = result.node
                                                     expandedKeys = expandedKeys + result.ancestorKeys + node.key
                                                     highlightedMenuKey = node.key
@@ -716,20 +743,13 @@ private fun AipMenuTree(
     selectedUrl: String,
     highlightedKey: String?,
     pendingScrollKey: String?,
-    onScrollTargetReached: (String) -> Unit,
+    onScrollTargetPositioned: (String, Float) -> Unit,
     onToggle: (String) -> Unit,
     onSelect: (AipMenuNode) -> Unit
 ) {
     nodes.forEach { node ->
         val expanded = node.key in expandedKeys
         val hasChildren = node.children.isNotEmpty()
-        val bringIntoViewRequester = remember(node.key) { BringIntoViewRequester() }
-        LaunchedEffect(pendingScrollKey, node.key) {
-            if (pendingScrollKey == node.key) {
-                bringIntoViewRequester.bringIntoView()
-                onScrollTargetReached(node.key)
-            }
-        }
         Row(
             modifier = Modifier
                 .then(
@@ -737,7 +757,11 @@ private fun AipMenuTree(
                         Modifier.border(2.dp, Color(0xFFFFC107), RoundedCornerShape(6.dp))
                     } else Modifier
                 )
-                .bringIntoViewRequester(bringIntoViewRequester)
+                .onGloballyPositioned { coordinates ->
+                    if (pendingScrollKey == node.key) {
+                        onScrollTargetPositioned(node.key, coordinates.positionInRoot().y)
+                    }
+                }
                 .fillMaxWidth()
                 .padding(start = (level * 12).dp)
                 .clickable {
@@ -772,7 +796,7 @@ private fun AipMenuTree(
                 selectedUrl = selectedUrl,
                 highlightedKey = highlightedKey,
                 pendingScrollKey = pendingScrollKey,
-                onScrollTargetReached = onScrollTargetReached,
+                onScrollTargetPositioned = onScrollTargetPositioned,
                 onToggle = onToggle,
                 onSelect = onSelect
             )
