@@ -83,6 +83,23 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun parsesNavigationLinksExtractedFromTheLiveFrameset() {
+        val json = """[
+            {"title":"GEN 0","url":"https://www.caica.ru/ANI_Official/Aip/html/gen0.htm"},
+            {"title":"ENR 1","url":"https://www.caica.ru/ANI_Official/Aip/html/enr1.htm"},
+            {"title":"Personal folder","url":"https://www.caica.ru/person/123/"},
+            {"title":"External","url":"https://example.com/aip.pdf"}
+        ]"""
+        val encoded = org.json.JSONObject().put("value", json).toString()
+        val result = parseAipFrameLinksJson(encoded.substringAfter("\"value\":").dropLast(1))
+        assertEquals(listOf("GEN 0", "ENR 1"), result.map { it.title })
+        assertEquals(
+            "https://www.caica.ru/ANI_Official/Aip/html/gen0.htm",
+            result.first().url
+        )
+    }
+
+    @Test
     fun menuStartsFromTheExactOfficialAipFramesetUrl() {
         val root = AipMenuRepository.load().single()
         assertEquals("AIP", root.title)
