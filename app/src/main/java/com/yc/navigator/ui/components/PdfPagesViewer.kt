@@ -84,6 +84,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
@@ -642,6 +643,8 @@ private fun ZoomBar(
 private fun Modifier.pinchToZoom(
     onZoom: suspend (Float, Offset, Offset) -> Unit
 ): Modifier = pointerInput(Unit) {
+    val gestureScope = this
+    val zoomMutex = Mutex()
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var totalZoom = 1f
@@ -659,7 +662,11 @@ private fun Modifier.pinchToZoom(
                 pastTouchSlop = zoomMotion > viewConfiguration.touchSlop
             }
             if (pastTouchSlop && zoomChange != 1f) {
-                onZoom(zoomChange, previousCentroid, centroid)
+                gestureScope.launch {
+                    zoomMutex.withLock {
+                        onZoom(zoomChange, previousCentroid, centroid)
+                    }
+                }
                 event.changes.forEach { change ->
                     if (change.pressed) change.consume()
                 }
