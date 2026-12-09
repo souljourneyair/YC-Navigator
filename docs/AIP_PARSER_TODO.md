@@ -289,3 +289,12 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [ ] Verify the improved positioning and keyboard dismissal on a physical Android device.
 
 - **2026-12-09 — Улучшение перехода из поиска.** По отзыву пользователя, автопрокрутка и жёлтая рамка работают, но найденная строка может оставаться внизу под открытой клавиатурой. После выбора результата теперь скрывается экранная клавиатура и снимается фокус с поля поиска; целевая строка прокручивается примерно на 48 dp ниже верхнего края области дерева, чтобы по возможности оставить видимым родительский раздел. Реальная проверка нового поведения ожидается.
+
+
+## AIP Parser initial viewer state — 2026-12-09
+
+- [x] Remove the automatic WebView navigation on entering AIP Parser. The viewer now remains idle until the user selects an HTML page or PDF from the native menu.
+- [x] Start with the loading indicator disabled and show a neutral “Select a page from Menu” prompt instead of trying to open the obsolete default `/common/AirInter/validaip/html/eng.htm` URL.
+- [x] Keep the menu fetch independent; selecting a menu entry still opens its corresponding page through the existing WebView/PDF flow.
+- [ ] Run both Android GitHub Actions workflows and verify on a physical Android device that AIP Parser opens immediately without a viewer timeout, while menu navigation and HTML/PDF opening continue to work.
+
