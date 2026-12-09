@@ -86,12 +86,21 @@ internal fun isProtectedCaicaUrl(url: String?): Boolean {
     // Decode path segments before checking them. Repeat to catch nested
     // percent-encoding without letting malformed query strings bypass the guard.
     var path = parsedUrl.path
-    repeat(3) {
+    var decodePasses = 0
+    while (true) {
+        // Fail closed on malformed percent-encoding in a trusted CAICA path.
         val decoded = runCatching {
             java.net.URLDecoder.decode(path.replace("+", "%2B"), Charsets.UTF_8.name())
-        }.getOrNull() ?: return@repeat
-        if (decoded == path) return@repeat
+        }.getOrElse { return true }
+        if (decoded == path) break
         path = decoded
+        decodePasses++
+        // Eight rounds cover deeply nested encodings; block anything still
+        // encoded afterwards instead of allowing an obfuscated protected path.
+        if (decodePasses >= 8) {
+            if (Regex("%[0-9a-fA-F]{2}").containsMatchIn(path)) return true
+            break
+        }
     }
     // Official AIP folders require registration; personal folders require
     // an assigned folder number and are not anonymous public resources.
