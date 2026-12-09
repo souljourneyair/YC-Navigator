@@ -331,9 +331,11 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Сохранить существующую конфигурацию release signing без изменения keystore, alias или паролей.
 - [x] Переименовать debug CI artifact в `YC-navigator-3.0-debug`.
 - [x] Сохранить release pipeline с проверкой SHA-256 сертификата, совпадающего с сертификатом установленной версии 2.7.
-- [ ] Прогнать оба Android GitHub Actions workflow на версии 3.0.
+- [x] Прогнать оба Android GitHub Actions workflow на версии 3.0 (Android build run `48390937763`; Android update-system checks run `48390937816`; оба успешно завершились).
 - [ ] После пользовательского решения слить PR #17 в `main`; только после этого допустим релизный тег `v3.0`, поскольку release workflow проверяет, что tagged commit является предком `main`.
 - [ ] После появления тега `v3.0` проверить подписанный APK, совпадение сертификата, версию и SHA-256; проверить обновление через штатный updater.
 - [ ] Обновить `version.json` только в рамках успешной публикации релиза: не объявлять 3.0 доступной до фактической загрузки APK.
 
 **Важно:** GitHub Release не создаётся автоматически в рамках подготовки. Существующий release workflow публикует его только при push тега `v*` на commit, уже вошедший в `main`. Текущая конфигурация сохраняет проверку исходного сертификата подписи; signing secrets/keystore не изменялись.
+
+- **2026-12-09 — Проверка CI версии 3.0.** На ветке `feat/aip-parser-browser` успешно завершились unit tests и сборка debug APK в обоих workflow. Android build: `48390937763`; Android update-system checks: `48390937816`. Релизный APK ещё не подписывался и не публиковался: workflow подписи/публикации запускается только тегом `v3.0` на commit, уже вошедшем в `main`, и дополнительно проверяет SHA-256 исходного сертификата v2.7.
