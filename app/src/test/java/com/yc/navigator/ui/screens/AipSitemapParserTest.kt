@@ -66,6 +66,23 @@ class AipSitemapParserTest {
     }
 
     @Test
+    fun allowsLegacyHttpFramesOnlyOnCaicaAndRejectsPersonalFolders() {
+        assertTrue(isAllowedCaicaBrowserUrl(
+            "http://www.caica.ru/ANI_Official/Aip/html/menu.htm"
+        ))
+        assertTrue(isAllowedCaicaBrowserUrl(
+            "https://aip.caica.ru/ANI_Official/Aip/html/eng.htm"
+        ))
+        assertTrue(!isAllowedCaicaBrowserUrl(
+            "http://example.com/ANI_Official/Aip/html/menu.htm"
+        ))
+        assertTrue(!isAllowedCaicaBrowserUrl(
+            "http://www.caica.ru/person/123/"
+        ))
+        assertTrue(!isAllowedCaicaBrowserUrl("file:///etc/passwd"))
+    }
+
+    @Test
     fun menuStartsFromTheExactOfficialAipFramesetUrl() {
         val root = AipMenuRepository.load().single()
         assertEquals("AIP", root.title)
