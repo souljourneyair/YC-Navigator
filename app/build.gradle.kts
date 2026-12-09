@@ -12,8 +12,8 @@ android {
         applicationId = "com.yc.navigator"
         minSdk = 28
         targetSdk = 37
-        versionCode = 11
-        versionName = "2.9.4"
+        versionCode = 12
+        versionName = "3.0"
     }
 
     val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
