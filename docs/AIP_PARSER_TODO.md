@@ -242,6 +242,14 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - **2026-12-09 — Проверка английского меню завершена на уровне CI.** Для HEAD `004db68550a8b59543f3d08fecb7c3476556867b` оба workflow завершились успешно: Android build (`48339162198`) и Android update-system checks (`48339162328`). Создан debug artifact `YC-navigator-2.8`, artifact ID `16302469851` (сборка 25,240,774 байта). В исходнике `AipMenuRepository` принудительно использует `menueng.htm`; выбор `menurus.htm` удалён. Проверка установки и навигации на физическом Android-устройстве остаётся за пользователем.
 
 
+## PDF viewer zoom controls and pinch focus — 2026-12-09
+
+- [x] Make the viewer tools panel and zoom bar share one visibility state: the first tap shows both, the next tap hides both.
+- [x] Remove the zoom bar's independent three-second auto-hide timer.
+- [x] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning.
+- [ ] Run unit tests and both Android GitHub Actions workflows for the updated PR HEAD.
+- [ ] Verify on a physical Android device that one tap shows both UI elements, the second tap hides both, and pinch zoom remains focused under the fingers.
+
 ## PDF bookmarks in AIP Parser — 2026-12-09
 
 - [x] Connect the PDF viewer's existing bookmark action to a dedicated AIP bookmark store; the previous AIP screen did not pass the callback, so the button was a no-op.
