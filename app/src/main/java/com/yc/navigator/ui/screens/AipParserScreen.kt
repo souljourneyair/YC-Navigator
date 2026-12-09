@@ -7,6 +7,9 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.border
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,6 +55,8 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -242,6 +247,8 @@ fun AipParserScreen(languageTag: String) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var showBookmarksDrawer by remember { mutableStateOf(false) }
     var aipMenuQuery by rememberSaveable { mutableStateOf("") }
+    var highlightedMenuKey by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingMenuScrollKey by remember { mutableStateOf<String?>(null) }
     val bookmarkStore = remember(context) { AipPdfBookmarkStore(context) }
     var aipBookmarks by remember(bookmarkStore) { mutableStateOf(bookmarkStore.load()) }
     var initialPdfPage by rememberSaveable { mutableStateOf(0) }
@@ -440,6 +447,11 @@ fun AipParserScreen(languageTag: String) {
                                         level = 0,
                                         expandedKeys = expandedKeys,
                                         selectedUrl = selectedUrl,
+                                        highlightedKey = highlightedMenuKey,
+                                        pendingScrollKey = pendingMenuScrollKey,
+                                        onScrollTargetReached = { key ->
+                                            if (pendingMenuScrollKey == key) pendingMenuScrollKey = null
+                                        },
                                         onToggle = { key ->
                                             expandedKeys = if (key in expandedKeys) expandedKeys - key
                                             else expandedKeys + key
@@ -477,10 +489,11 @@ fun AipParserScreen(languageTag: String) {
                                             TextButton(
                                                 onClick = {
                                                     val node = result.node
-                                                    if (node.url.isBlank()) {
-                                                        expandedKeys = expandedKeys + result.ancestorKeys + node.key
-                                                        aipMenuQuery = ""
-                                                    } else {
+                                                    expandedKeys = expandedKeys + result.ancestorKeys + node.key
+                                                    highlightedMenuKey = node.key
+                                                    pendingMenuScrollKey = node.key
+                                                    aipMenuQuery = ""
+                                                    if (node.url.isNotBlank()) {
                                                         selectedTitle = node.title
                                                         if (node.url.endsWith(".pdf", ignoreCase = true)) {
                                                             initialPdfPage = 0
@@ -494,8 +507,6 @@ fun AipParserScreen(languageTag: String) {
                                                             webLoading = true
                                                             webView?.loadUrl(node.url)
                                                         }
-                                                        aipMenuQuery = ""
-                                                        scope.launch { drawerState.close() }
                                                     }
                                                 },
                                                 modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
@@ -703,14 +714,30 @@ private fun AipMenuTree(
     level: Int,
     expandedKeys: Set<String>,
     selectedUrl: String,
+    highlightedKey: String?,
+    pendingScrollKey: String?,
+    onScrollTargetReached: (String) -> Unit,
     onToggle: (String) -> Unit,
     onSelect: (AipMenuNode) -> Unit
 ) {
     nodes.forEach { node ->
         val expanded = node.key in expandedKeys
         val hasChildren = node.children.isNotEmpty()
+        val bringIntoViewRequester = remember(node.key) { BringIntoViewRequester() }
+        LaunchedEffect(pendingScrollKey, node.key) {
+            if (pendingScrollKey == node.key) {
+                bringIntoViewRequester.bringIntoView()
+                onScrollTargetReached(node.key)
+            }
+        }
         Row(
             modifier = Modifier
+                .then(
+                    if (highlightedKey == node.key) {
+                        Modifier.border(2.dp, Color(0xFFFFC107), RoundedCornerShape(6.dp))
+                    } else Modifier
+                )
+                .bringIntoViewRequester(bringIntoViewRequester)
                 .fillMaxWidth()
                 .padding(start = (level * 12).dp)
                 .clickable {
@@ -743,6 +770,9 @@ private fun AipMenuTree(
                 level = level + 1,
                 expandedKeys = expandedKeys,
                 selectedUrl = selectedUrl,
+                highlightedKey = highlightedKey,
+                pendingScrollKey = pendingScrollKey,
+                onScrollTargetReached = onScrollTargetReached,
                 onToggle = onToggle,
                 onSelect = onSelect
             )
