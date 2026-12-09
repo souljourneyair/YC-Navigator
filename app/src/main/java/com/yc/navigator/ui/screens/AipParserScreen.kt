@@ -275,7 +275,13 @@ fun AipParserScreen(languageTag: String) {
             withContext(Dispatchers.IO) { AipMenuRepository.load(languageTag) }
         }.onSuccess { result ->
             menuItems = result
-            expandedKeys = result.take(2).map { it.key }.toSet()
+            val expansionPrefs = context.getSharedPreferences("aip_parser_menu_state", android.content.Context.MODE_PRIVATE)
+            expandedKeys = if (expansionPrefs.contains("expanded_keys")) {
+                expansionPrefs.getStringSet("expanded_keys", emptySet())?.toSet().orEmpty()
+            } else {
+                // First launch: every section, including Circulars, starts collapsed.
+                emptySet()
+            }
             if (result.isEmpty()) menuError = menuErrorText
         }.onFailure {
             menuError = it.localizedMessage ?: menuErrorText
@@ -477,8 +483,13 @@ fun AipParserScreen(languageTag: String) {
                                             }
                                         },
                                         onToggle = { key ->
-                                            expandedKeys = if (key in expandedKeys) expandedKeys - key
+                                            val updatedKeys = if (key in expandedKeys) expandedKeys - key
                                             else expandedKeys + key
+                                            expandedKeys = updatedKeys
+                                            context.getSharedPreferences("aip_parser_menu_state", android.content.Context.MODE_PRIVATE)
+                                                .edit()
+                                                .putStringSet("expanded_keys", updatedKeys.toSet())
+                                                .apply()
                                         },
                                         onSelect = { node ->
                                             selectedTitle = node.title
