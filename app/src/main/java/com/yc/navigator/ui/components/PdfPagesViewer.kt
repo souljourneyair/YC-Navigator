@@ -70,6 +70,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -261,6 +262,7 @@ fun PdfPagesViewer(
 
         else -> BoxWithConstraints(modifier = modifier) {
             val viewportWidth = maxWidth
+            val horizontalPaddingPx = with(LocalDensity.current) { 16.dp.toPx() }
             val horizontalScroll = rememberScrollState()
             Box(
                 modifier = Modifier
@@ -293,9 +295,6 @@ fun PdfPagesViewer(
                                 ((anchorY - item.offset) / item.size.toFloat()).coerceIn(0f, 1f)
                             }
                             val oldItemSize = anchorItem?.size
-                            val horizontalPaddingPx = with(androidx.compose.ui.platform.LocalDensity.current) {
-                                16.dp.toPx()
-                            }
                             val documentX = horizontalScroll.value + previousCentroid.x - horizontalPaddingPx
                             val targetX = (
                                 horizontalPaddingPx + documentX * appliedFactor - centroid.x
