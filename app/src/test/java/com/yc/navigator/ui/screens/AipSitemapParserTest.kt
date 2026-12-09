@@ -112,7 +112,7 @@ class AipSitemapParserTest {
     }
 
     @Test
-    fun excludesRegisteredOnlyOfficialInformationFolders() {
+    fun allowsOfficialAipButExcludesPersonalFolders() {
         val html = """
             <ul>
               <li><a href="/ANI_Official/Aip/?lang=en">Official AIP</a></li>
@@ -125,9 +125,11 @@ class AipSitemapParserTest {
 
         val result = AipMenuRepository.parseSitemap(html)
 
-        assertEquals(1, result.size)
-        assertEquals("Public Notice", result.single().title)
-        assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/ANI_Official/Aip/?lang=en"))
+        assertEquals(3, result.size)
+        assertEquals("Official AIP", result[0].title)
+        assertEquals("AIRAC Amendments", result[1].title)
+        assertEquals("Public Notice", result[2].title)
+        assertTrue(!isProtectedCaicaUrl("https://www.caica.ru/ANI_Official/Aip/html/eng.htm"))
         assertTrue(isProtectedCaicaUrl("https://post.caica.ru/person/?lang=en"))
         assertTrue(isProtectedCaicaUrl("https://post.caica.ru/personal/?lang=en"))
         assertTrue(isProtectedCaicaUrl("https://aip.caica.ru/%41NI%5FOfficial/Aip/"))
@@ -148,8 +150,8 @@ class AipSitemapParserTest {
         assertTrue(!isPdfDownload(null, "application/pdf"))
         assertTrue(!isPdfDownload("http://post.caica.ru/files/chart.pdf"))
         assertTrue(!isPdfDownload("https://example.com/chart.pdf"))
-        assertTrue(!isPdfDownload(
-            "https://aip.caica.ru/ANI_Official/Aip/aip/enr/enr1/enr1.1.pdf"
+        assertTrue(isPdfDownload(
+            "https://www.caica.ru/ANI_Official/Aip/aip/enr/enr1/enr1.1.pdf"
         ))
         assertTrue(!isPdfDownload(
             "https://post.caica.ru/person/pb001/chart.pdf"
@@ -168,8 +170,8 @@ class AipSitemapParserTest {
 
     @Test
     fun blocksDeeplyEncodedAndMalformedProtectedPaths() {
-        assertTrue(isProtectedCaicaUrl(
-            "https://aip.caica.ru/%2525252541NI%252525255FOfficial/Aip/"
+        assertTrue(!isProtectedCaicaUrl(
+            "https://www.caica.ru/%2525252541NI%252525255FOfficial/Aip/"
         ))
         assertTrue(isProtectedCaicaUrl(
             "https://post.caica.ru/%70erson/?lang=en"
