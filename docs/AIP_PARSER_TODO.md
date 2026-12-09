@@ -222,3 +222,6 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [ ] After CI and device verification, review the full menu for missing branches, duplicate labels, broken links and layout issues.
 
 **Important source rule:** The menu source is only the exact frameset URL above. The former sitemap-based implementation and supplementary sitemap catalogues are historical work and must not be used as alternate menu sources for this feature.
+
+
+- **2026-12-09 — CI log review for HEAD `1b428018`.** Both workflows reached unit tests and failed on the same stale assertion: a deeply percent-encoded `/ANI_Official/` path was still expected to be blocked. This contradicted the agreed rule that the official AIP frameset and its pages are allowed while only personal folders are excluded. Updated the assertion to expect the official path to remain allowed. The previous failure was not caused by JSON parsing or Kotlin compilation; both completed successfully. CI must be rerun on the new commit before treating the branch as green.
