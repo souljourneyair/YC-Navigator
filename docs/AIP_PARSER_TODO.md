@@ -282,4 +282,6 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Show the matched menu item with its full parent path so duplicate or deeply nested labels remain understandable.
 - [x] Open matching HTML/PDF entries through the existing navigation flow; selecting a folder expands its path in the normal tree.
 - [x] Restore the normal AIP menu and its previous expanded state when the search query is cleared.
-- [ ] Verify live filtering, nested results, selection, and clearing the query on a physical Android device.
+- [x] Verify live filtering, nested results, selection, and clearing the query on a physical Android device (user-confirmed).
+- [x] When a search result is selected, expand its ancestor path, clear the query, keep the drawer open, scroll the target row into view, and mark it with a yellow outline.
+- [ ] Verify automatic scrolling and yellow outline on a physical Android device.
