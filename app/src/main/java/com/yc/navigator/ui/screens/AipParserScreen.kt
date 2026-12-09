@@ -24,6 +24,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Close
 import com.yc.navigator.data.AipPdfBookmark
 import com.yc.navigator.data.AipPdfBookmarkStore
 import java.util.UUID
@@ -34,6 +36,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -78,6 +81,35 @@ private data class AipMenuNode(
     val url: String,
     val children: List<AipMenuNode> = emptyList()
 )
+
+private data class AipMenuSearchResult(
+    val node: AipMenuNode,
+    val breadcrumb: String,
+    val ancestorKeys: List<String>
+)
+
+private fun searchAipMenu(nodes: List<AipMenuNode>, query: String): List<AipMenuSearchResult> {
+    val needle = query.trim()
+    if (needle.isEmpty()) return emptyList()
+    val results = mutableListOf<AipMenuSearchResult>()
+
+    fun visit(items: List<AipMenuNode>, ancestors: List<AipMenuNode>) {
+        items.forEach { node ->
+            val path = ancestors + node
+            if (node.title.contains(needle, ignoreCase = true)) {
+                results += AipMenuSearchResult(
+                    node = node,
+                    breadcrumb = path.joinToString("  ›  ") { it.title },
+                    ancestorKeys = ancestors.map { it.key }
+                )
+            }
+            visit(node.children, path)
+        }
+    }
+
+    visit(nodes, emptyList())
+    return results
+}
 
 private class MutableAipMenuNode(
     val key: String,
@@ -205,6 +237,7 @@ fun AipParserScreen(languageTag: String) {
     var canGoBack by remember { mutableStateOf(false) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var showBookmarksDrawer by remember { mutableStateOf(false) }
+    var aipMenuQuery by rememberSaveable { mutableStateOf("") }
     val bookmarkStore = remember(context) { AipPdfBookmarkStore(context) }
     var aipBookmarks by remember(bookmarkStore) { mutableStateOf(bookmarkStore.load()) }
     var initialPdfPage by rememberSaveable { mutableStateOf(0) }
@@ -228,6 +261,10 @@ fun AipParserScreen(languageTag: String) {
             menuError = it.localizedMessage ?: menuErrorText
         }
         menuLoading = false
+    }
+
+    val aipMenuSearchResults = remember(menuItems, aipMenuQuery) {
+        searchAipMenu(menuItems, aipMenuQuery)
     }
 
     LaunchedEffect(languageTag) { loadMenu() }
@@ -371,34 +408,111 @@ fun AipParserScreen(languageTag: String) {
                             }
                         }
                         else -> Column(
-                            modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                            modifier = Modifier.fillMaxSize()
                         ) {
-                            AipMenuTree(
-                                nodes = menuItems,
-                                level = 0,
-                                expandedKeys = expandedKeys,
-                                selectedUrl = selectedUrl,
-                                onToggle = { key ->
-                                    expandedKeys = if (key in expandedKeys) expandedKeys - key
-                                    else expandedKeys + key
+                            OutlinedTextField(
+                                value = aipMenuQuery,
+                                onValueChange = { aipMenuQuery = it },
+                                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 8.dp),
+                                singleLine = true,
+                                placeholder = { Text("Search AIP menu") },
+                                leadingIcon = {
+                                    Icon(Icons.Filled.Search, contentDescription = "Search")
                                 },
-                                onSelect = { node ->
-                                    selectedTitle = node.title
-                                    if (node.url.endsWith(".pdf", ignoreCase = true)) {
-                                        initialPdfPage = 0
-                                        pageNavigationKey += 1
-                                        pdfUrl = node.url
-                                    } else if (node.url.isNotBlank()) {
-                                        pdfUrl = null
-                                        pdfFile = null
-                                        selectedUrl = node.url
-                                        webError = null
-                                        webLoading = true
-                                        webView?.loadUrl(node.url)
+                                trailingIcon = {
+                                    if (aipMenuQuery.isNotEmpty()) {
+                                        IconButton(onClick = { aipMenuQuery = "" }) {
+                                            Icon(Icons.Filled.Close, contentDescription = "Clear search")
+                                        }
                                     }
-                                    scope.launch { drawerState.close() }
                                 }
                             )
+                            if (aipMenuQuery.isBlank()) {
+                                Column(
+                                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                                ) {
+                                    AipMenuTree(
+                                        nodes = menuItems,
+                                        level = 0,
+                                        expandedKeys = expandedKeys,
+                                        selectedUrl = selectedUrl,
+                                        onToggle = { key ->
+                                            expandedKeys = if (key in expandedKeys) expandedKeys - key
+                                            else expandedKeys + key
+                                        },
+                                        onSelect = { node ->
+                                            selectedTitle = node.title
+                                            if (node.url.endsWith(".pdf", ignoreCase = true)) {
+                                                initialPdfPage = 0
+                                                pageNavigationKey += 1
+                                                pdfUrl = node.url
+                                            } else if (node.url.isNotBlank()) {
+                                                pdfUrl = null
+                                                pdfFile = null
+                                                selectedUrl = node.url
+                                                webError = null
+                                                webLoading = true
+                                                webView?.loadUrl(node.url)
+                                            }
+                                            scope.launch { drawerState.close() }
+                                        }
+                                    )
+                                }
+                            } else {
+                                Column(
+                                    modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState())
+                                ) {
+                                    if (aipMenuSearchResults.isEmpty()) {
+                                        Text(
+                                            "No matching AIP menu items",
+                                            modifier = Modifier.fillMaxWidth().padding(16.dp),
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                    } else {
+                                        aipMenuSearchResults.forEach { result ->
+                                            TextButton(
+                                                onClick = {
+                                                    val node = result.node
+                                                    if (node.url.isBlank()) {
+                                                        expandedKeys = expandedKeys + result.ancestorKeys + node.key
+                                                        aipMenuQuery = ""
+                                                    } else {
+                                                        selectedTitle = node.title
+                                                        if (node.url.endsWith(".pdf", ignoreCase = true)) {
+                                                            initialPdfPage = 0
+                                                            pageNavigationKey += 1
+                                                            pdfUrl = node.url
+                                                        } else {
+                                                            pdfUrl = null
+                                                            pdfFile = null
+                                                            selectedUrl = node.url
+                                                            webError = null
+                                                            webLoading = true
+                                                            webView?.loadUrl(node.url)
+                                                        }
+                                                        aipMenuQuery = ""
+                                                        scope.launch { drawerState.close() }
+                                                    }
+                                                },
+                                                modifier = Modifier.fillMaxWidth().padding(vertical = 1.dp)
+                                            ) {
+                                                Column(Modifier.fillMaxWidth()) {
+                                                    Text(
+                                                        result.node.title,
+                                                        color = MaterialTheme.colorScheme.onSurface,
+                                                        fontWeight = FontWeight.Medium
+                                                    )
+                                                    Text(
+                                                        result.breadcrumb,
+                                                        style = MaterialTheme.typography.bodySmall,
+                                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
                 }
