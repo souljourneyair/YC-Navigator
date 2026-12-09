@@ -70,6 +70,26 @@ private const val AIP_SITEMAP_URL = "https://aip.caica.ru/map_sait/?lang=en"
 private const val AIP_ADDITIONAL_SITEMAP_URL = "https://post.caica.ru/map_sait/?lang=en"
 private const val AIP_HOME_URL = "https://aip.caica.ru/DocAni/?lang=en"
 
+internal const val MAX_AIP_PDF_BYTES = 150L * 1024L * 1024L
+
+internal fun copyAipPdfContentWithLimit(
+    input: java.io.InputStream,
+    output: java.io.OutputStream,
+    maxBytes: Long = MAX_AIP_PDF_BYTES
+): Long {
+    require(maxBytes >= 0L) { "Maximum PDF size cannot be negative" }
+    val buffer = ByteArray(8 * 1024)
+    var total = 0L
+    while (true) {
+        val count = input.read(buffer)
+        if (count < 0) break
+        total += count
+        check(total <= maxBytes) { "The PDF exceeds the 150 MB download limit." }
+        output.write(buffer, 0, count)
+    }
+    return total
+}
+
 private val PUBLIC_CAICA_RESOURCE_PATHS = setOf(
     "/rnkcdr/",
     "/dnlddb_map/",
@@ -435,6 +455,10 @@ fun AipParserScreen() {
                                         else -> "CAICA returned HTTP $status"
                                     }
                                 }
+                                val contentLength = connection.contentLengthLong
+                                check(contentLength < 0L || contentLength <= MAX_AIP_PDF_BYTES) {
+                                    "The PDF exceeds the 150 MB download limit."
+                                }
                                 connection.inputStream.use { input ->
                                     temporaryFile.outputStream().buffered().use { output ->
                                         val header = ByteArray(5)
@@ -448,7 +472,11 @@ fun AipParserScreen() {
                                             "The requested resource is not a publicly accessible PDF."
                                         }
                                         output.write(header)
-                                        input.copyTo(output)
+                                        copyAipPdfContentWithLimit(
+                                            input,
+                                            output,
+                                            MAX_AIP_PDF_BYTES - header.size
+                                        )
                                     }
                                 }
                                 break
