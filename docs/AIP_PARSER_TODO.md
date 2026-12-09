@@ -249,7 +249,7 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [ ] Keep the current document point beneath the two-finger pinch centroid while scaling, including horizontal and vertical scroll positioning; first attempt did not hold the document under the fingers in device testing.
 - [x] Serialize pinch correction jobs with a Mutex so asynchronous layout/scroll corrections cannot run concurrently.
 - [x] Correct vertical LazyColumn anchor offset including the negative viewportStartOffset/content-padding convention, and account for the fixed 16 dp horizontal page inset when calculating the pinch focal point.
-- [ ] Run unit tests and both Android GitHub Actions workflows for the latest correction (the preceding run exposed a restricted-suspension-context compile error; latest serialization fix committed as `50969bdeb05925cc365e1d0bc7c502433717c301`).
+- [x] Run unit tests and both Android GitHub Actions workflows for the latest correction. Both passed on PR HEAD `efde2a3d1cd0e612fe3a365b21fba668f8955b2e`: Android build run `48358749767`; update-system checks run `48358749817`.
 - [ ] Verify on a physical Android device that one tap shows both UI elements, the second tap hides both, and pinch zoom remains focused under the fingers.
 
 ## PDF bookmarks in AIP Parser — 2026-12-09
@@ -272,3 +272,5 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 
 - **2026-12-09 — Повторное исправление coroutine scope pinch-обработчика.** Предыдущий вариант использовал `AwaitPointerEventScope` как `CoroutineScope`, из-за чего Kotlin отклонил `launch` и suspend-вызовы. Теперь дочерняя `CoroutineScope` создаётся из текущего coroutine context самого `pointerInput`; её Job остаётся привязан к жизненному циклу pointer input, а `Mutex` сериализует коррекции. Коммит: `65156f978d026aef6576a6591662c53efd3b9cd2`. Требуется повторный CI; фокус pinch на устройстве ещё не подтверждён.
+
+- **2026-12-09 — CI и debug APK после исправления pinch coroutine scope.** Оба workflow успешно завершились на HEAD `efde2a3d1cd0e612fe3a365b21fba668f8955b2e`: unit tests, Android debug APK build, APK existence/version checks и artifact upload прошли. Android build run `48358749767`, update-system checks run `48358749817`. Артефакт `YC-navigator-2.8`, ID `16311038717`; APK `app-debug.apk`, 52,582,352 байта, SHA-256 `095ae5da3e976c066f861af53cbb353154ea5897a5eb0492e830399b1f5abaaf`. Проверка поведения pinch zoom на физическом устройстве всё ещё обязательна.
