@@ -250,5 +250,5 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Open a bookmark drawer using the same navigation-drawer presentation as the AIP menu.
 - [x] Open the selected PDF and navigate to its saved page; support multiple bookmarks in one PDF.
 - [x] Keep AIP PDF bookmarks separate from the existing Documents section bookmarks. HTML page bookmarks are not part of this task.
-- [ ] Run unit tests and both Android GitHub Actions workflows for the updated PR HEAD.
+- [x] Run unit tests and both Android GitHub Actions workflows for the updated PR HEAD. Both workflows passed for commit `f8392a3b47015260d5f0a2881956aad8422518e1` (Android build run `48346809631`; update-system checks run `48346809792`). Debug APK artifact `YC-navigator-2.8`, artifact ID `16304649424`.
 - [ ] Verify on a physical Android device: add a bookmark, restart the app, open the bookmark list, navigate to the saved page, and confirm the top-bar button disappears after the last bookmark is removed.
