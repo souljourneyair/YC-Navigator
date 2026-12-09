@@ -24,7 +24,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Menu
-import androidx.compose.material.icons.filled.Bookmark
 import com.yc.navigator.data.AipPdfBookmark
 import com.yc.navigator.data.AipPdfBookmarkStore
 import java.util.UUID
@@ -432,10 +431,7 @@ fun AipParserScreen(languageTag: String) {
                             showBookmarksDrawer = true
                             scope.launch { drawerState.open() }
                         }) {
-                            Icon(
-                                Icons.Filled.Bookmark,
-                                contentDescription = stringResource(R.string.aip_parser_bookmarks)
-                            )
+                            Text("🔖")
                         }
                     }
                 }
