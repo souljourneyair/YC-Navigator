@@ -234,3 +234,6 @@ Access policy: AIP Parser must use only content that is available publicly witho
 
 
 - **2026-12-09 — Исправление вызова восстановленного экрана.** После возврата проверенной реализации CI обнаружил, что `PilotApp.kt` вызывал `AipParserScreen()` без обязательного `languageTag`. Вызов исправлен на `AipParserScreen(languageTag = languageTag)`; сам парсер по-прежнему всегда загружает только `menueng.htm`. Запущена повторная проверка обоих workflow. Проверка на физическом устройстве остаётся открытой.
+
+
+- **2026-12-09 — Исправление CI после возврата проверенного парсера.** Причина падения `:app:compileDebugUnitTestKotlin`: оставшийся `AipSitemapParserTest.kt` проверял удалённые методы и модели экспериментального sitemap/hidden-WebView парсера (`parseSitemap`, `parseAipFrameLinksJson`, `isPdfDownload` и др.), которых нет в рабочей реализации из `617d03a`. Этот устаревший тестовый файл удалён; функциональность приложения не менялась. Требуется повторный CI.
