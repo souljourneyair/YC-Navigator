@@ -183,42 +183,13 @@ private class MutableAipMenuNode(
 }
 
 internal object AipMenuRepository {
-    fun load(): List<AipMenuNode> = loadWith(::loadSitemap)
-
-    internal fun loadWith(
-        sitemapLoader: (String) -> List<AipMenuNode>
-    ): List<AipMenuNode> {
-        // The primary AIP host can temporarily reject anonymous requests.
-        // Fall back to the public post.caica.ru sitemap instead of showing an
-        // empty menu when the secondary public catalogue is still reachable.
-        val primaryResult = runCatching { sitemapLoader(AIP_SITEMAP_URL) }
-        val secondaryResult = runCatching { sitemapLoader(AIP_ADDITIONAL_SITEMAP_URL) }
-
-        val primary = primaryResult.getOrElse { primaryError ->
-            secondaryResult.getOrElse { throw primaryError }
-        }
-
-        // Add the secondary catalogue as a separate group only when the main
-        // AIP sitemap loaded. If it is serving as fallback, it already is the
-        // visible tree and must not be duplicated.
-        val supplementary = if (primaryResult.isSuccess) {
-            secondaryResult.getOrNull()?.let(::extractPublicSupplementaryResources)
-                .orEmpty()
-        } else {
-            emptyList()
-        }
-
-        return if (supplementary.isEmpty()) {
-            primary
-        } else {
-            primary + AipMenuNode(
-                key = "public-caica-downloads",
-                title = "Additional Public CAICA Resources",
-                url = "",
-                children = supplementary
-            )
-        }
-    }
+    fun load(): List<AipMenuNode> = listOf(
+        AipMenuNode(
+            key = "official-aip",
+            title = "AIP",
+            url = AIP_HOME_URL
+        )
+    )
 
     private fun loadSitemap(sitemapUrl: String): List<AipMenuNode> {
         var currentUrl = URL(sitemapUrl)
