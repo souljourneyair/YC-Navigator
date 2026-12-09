@@ -284,4 +284,8 @@ Access policy: AIP Parser must use only content that is available publicly witho
 - [x] Restore the normal AIP menu and its previous expanded state when the search query is cleared.
 - [x] Verify live filtering, nested results, selection, and clearing the query on a physical Android device (user-confirmed).
 - [x] When a search result is selected, expand its ancestor path, clear the query, keep the drawer open, scroll the target row into view, and mark it with a yellow outline.
-- [ ] Verify automatic scrolling and yellow outline on a physical Android device.
+- [x] Verify automatic scrolling and yellow outline on a physical Android device (user-confirmed).
+- [ ] Position the selected row near the top of the menu viewport, leaving enough context to see its parent section, and hide the software keyboard after selection.
+- [ ] Verify the improved positioning and keyboard dismissal on a physical Android device.
+
+- **2026-12-09 — Улучшение перехода из поиска.** По отзыву пользователя, автопрокрутка и жёлтая рамка работают, но найденная строка может оставаться внизу под открытой клавиатурой. После выбора результата теперь скрывается экранная клавиатура и снимается фокус с поля поиска; целевая строка прокручивается примерно на 48 dp ниже верхнего края области дерева, чтобы по возможности оставить видимым родительский раздел. Реальная проверка нового поведения ожидается.
