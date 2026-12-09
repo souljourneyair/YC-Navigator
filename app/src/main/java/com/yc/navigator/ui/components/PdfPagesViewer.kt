@@ -314,8 +314,11 @@ fun PdfPagesViewer(
                                     ?.size
                                     ?: (oldItemSize * appliedFactor).roundToInt()
                                 val desiredItemTop = centroid.y - anchorFraction * newItemSize
+                                // LazyColumn item offsets are measured from the content
+                                // edge; scrollToItem(0) keeps the first item after top padding.
+                                // viewportStartOffset is negative when top content padding exists.
                                 val targetScrollOffset = (
-                                    viewportStart - desiredItemTop
+                                    -viewportStart - desiredItemTop
                                 ).roundToInt()
                                 listState.scrollToItem(anchorPage, targetScrollOffset)
                             }
