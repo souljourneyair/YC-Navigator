@@ -198,36 +198,75 @@ internal fun parseAipFrameLinksJson(encodedResult: String?): List<AipMenuNode> {
         val payload = org.json.JSONObject("""{"value":$encodedResult}""").getString("value")
         val array = org.json.JSONArray(payload)
         val seen = linkedSetOf<String>()
-        buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val title = item.optString("title").trim()
-                val url = item.optString("url").trim()
-                if (title.isBlank() || !isAllowedCaicaBrowserUrl(url) ||
-                    !seen.add(url) || url.substringBefore('?').endsWith(".pdf", true)) continue
-                add(AipMenuNode("frame-link-$index", title, url))
+        fun parseItems(items: org.json.JSONArray, parentKey: String): List<AipMenuNode> =
+            buildList {
+                for (index in 0 until items.length()) {
+                    val item = items.optJSONObject(index) ?: continue
+                    val title = item.optString("title").trim()
+                    val url = item.optString("url").trim()
+                    val children = parseItems(
+                        item.optJSONArray("children") ?: org.json.JSONArray(),
+                        "$parentKey/$index"
+                    )
+                    val validUrl = url.isNotBlank() && isAllowedCaicaBrowserUrl(url) &&
+                        !url.substringBefore('?').endsWith(".pdf", true) && seen.add(url)
+                    if (title.isBlank() || (!validUrl && children.isEmpty())) continue
+                    add(
+                        AipMenuNode(
+                            key = "$parentKey-$index",
+                            title = title,
+                            url = if (validUrl) url else "",
+                            children = children
+                        )
+                    )
+                }
             }
-        }
+        parseItems(array, "frame-link")
     }.getOrDefault(emptyList())
 }
 
 private const val AIP_FRAME_LINKS_SCRIPT = """
 (function() {
-  var found = [], seenDocs = new Set();
+  var found = [], seenDocs = new Set(), fallback = [];
+  function directChildren(element, tag) {
+    return Array.prototype.filter.call(element.children || [], function(child) {
+      return child.tagName && child.tagName.toLowerCase() === tag;
+    });
+  }
+  function parseList(list, prefix) {
+    return directChildren(list, 'li').map(function(li, index) {
+      var anchor = directChildren(li, 'a')[0] || li.querySelector(':scope > a');
+      var nested = directChildren(li, 'ul').map(function(ul, childIndex) {
+        return parseList(ul, prefix + '-' + index + '-' + childIndex);
+      }).reduce(function(all, nodes) { return all.concat(nodes); }, []);
+      var title = anchor ? (anchor.innerText || anchor.textContent || '').replace(/\s+/g, ' ').trim() : '';
+      var href = anchor ? (anchor.href || '') : '';
+      if (!title && nested.length === 0) return null;
+      return {title:title || 'Section', url:href, children:nested};
+    }).filter(Boolean);
+  }
   function scan(win) {
     try {
       var doc = win.document;
-      if (!doc || seenDocs.has(doc.location.href)) return;
-      seenDocs.add(doc.location.href);
+      var identity = doc && (doc.location.href + '|' + (win.name || ''));
+      if (!doc || seenDocs.has(identity)) return;
+      seenDocs.add(identity);
+      var lists = Array.prototype.filter.call(doc.querySelectorAll('ul'), function(ul) {
+        return !ul.parentElement || !ul.parentElement.closest('ul');
+      });
+      lists.forEach(function(ul, index) {
+        var tree = parseList(ul, 'nav-' + index);
+        if (tree.length) found = found.concat(tree);
+      });
       Array.prototype.forEach.call(doc.querySelectorAll('a[href]'), function(a) {
-        var href = a.href || '';
-        var title = (a.innerText || a.textContent || '').replace(/\\s+/g, ' ').trim();
-        if (title && href) found.push({title:title, url:href});
+        var title = (a.innerText || a.textContent || '').replace(/\s+/g, ' ').trim();
+        if (title && a.href) fallback.push({title:title, url:a.href, children:[]});
       });
       Array.prototype.forEach.call(win.frames, function(frame) { scan(frame); });
     } catch (e) {}
   }
   scan(window);
+  if (!found.length) found = fallback;
   return JSON.stringify(found);
 })()
 """
