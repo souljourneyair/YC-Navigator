@@ -11,6 +11,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculateCentroid
 import androidx.compose.foundation.gestures.calculateCentroidSize
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.horizontalScroll
@@ -57,6 +58,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
@@ -68,6 +70,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -77,10 +80,13 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.yc.navigator.R
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.abs
@@ -90,7 +96,6 @@ private const val BASE_RENDER_SCALE = 2f
 private const val MAX_RENDER_SCALE = 6f
 private const val MAX_ZOOM = 4f
 private const val RENDER_DEBOUNCE_MS = 300L
-private const val ZOOM_CONTROLS_HIDE_MS = 3000L
 
 @Composable
 fun PdfPagesViewer(
@@ -100,7 +105,8 @@ fun PdfPagesViewer(
     pageNavigationKey: Int = 0,
     bookmarkedPages: Set<Int> = emptySet(),
     nextBookmarkNumber: Int = 1,
-    onToggleBookmark: (Int, String) -> Unit = { _, _ -> }
+    onToggleBookmark: (Int, String) -> Unit = { _, _ -> },
+    onDownload: (() -> Unit)? = null
 ) {
     var pages by remember(file.path) { mutableStateOf<List<Bitmap>>(emptyList()) }
     var loading by remember(file.path) { mutableStateOf(true) }
@@ -108,10 +114,9 @@ fun PdfPagesViewer(
     var attempt by remember(file.path) { mutableIntStateOf(0) }
     var zoom by remember(file.path) { mutableStateOf(1f) }
     var renderScale by remember(file.path) { mutableStateOf(BASE_RENDER_SCALE) }
-    var zoomControlsVisible by remember(file.path) { mutableStateOf(true) }
-    var zoomControlsTick by remember(file.path) { mutableIntStateOf(0) }
     val renderMutex = remember(file.path) { Mutex() }
     val context = LocalContext.current
+    val downloadDescription = stringResource(R.string.pdf_download)
     val listState = rememberLazyListState()
     // Select the page with the largest visible vertical area in the viewport.
     // A small sliver of the previous page must not make it the active page.
@@ -147,18 +152,6 @@ fun PdfPagesViewer(
     LaunchedEffect(bookmarkDialogVisible) {
         if (bookmarkDialogVisible) {
             bookmarkNameFocusRequester.requestFocus()
-        }
-    }
-
-    fun showZoomControls() {
-        zoomControlsVisible = true
-        zoomControlsTick += 1
-    }
-
-    LaunchedEffect(file.path, zoomControlsVisible, zoomControlsTick) {
-        if (zoomControlsVisible) {
-            delay(ZOOM_CONTROLS_HIDE_MS)
-            zoomControlsVisible = false
         }
     }
 
@@ -273,6 +266,7 @@ fun PdfPagesViewer(
 
         else -> BoxWithConstraints(modifier = modifier) {
             val viewportWidth = maxWidth
+            val horizontalPaddingPx = with(LocalDensity.current) { 16.dp.toPx() }
             val horizontalScroll = rememberScrollState()
             Box(
                 modifier = Modifier
@@ -281,15 +275,59 @@ fun PdfPagesViewer(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null
                     ) {
-                        if (!searchOpen) {
+                        if (searchOpen) {
+                            searchOpen = false
+                            toolsPanelVisible = false
+                        } else {
                             toolsPanelVisible = !toolsPanelVisible
                         }
-                        showZoomControls()
                     }
                     .horizontalScroll(horizontalScroll)
-                    .pinchToZoom { factor ->
-                        zoom = (zoom * factor).coerceIn(1f, MAX_ZOOM)
-                        showZoomControls()
+                    .pinchToZoom { factor, previousCentroid, centroid ->
+                        val oldZoom = zoom
+                        val newZoom = (oldZoom * factor).coerceIn(1f, MAX_ZOOM)
+                        if (newZoom != oldZoom) {
+                            val appliedFactor = newZoom / oldZoom
+                            val layoutInfo = listState.layoutInfo
+                            val viewportStart = layoutInfo.viewportStartOffset.toFloat()
+                            val anchorY = previousCentroid.y + viewportStart
+                            val anchorItem = layoutInfo.visibleItemsInfo.firstOrNull { item ->
+                                anchorY >= item.offset && anchorY <= item.offset + item.size
+                            }
+                            val anchorPage = anchorItem?.index
+                            val anchorFraction = anchorItem?.let { item ->
+                                ((anchorY - item.offset) / item.size.toFloat()).coerceIn(0f, 1f)
+                            }
+                            val oldItemSize = anchorItem?.size
+                            val documentX = horizontalScroll.value + previousCentroid.x - horizontalPaddingPx
+                            val targetX = (
+                                horizontalPaddingPx + documentX * appliedFactor - centroid.x
+                            ).roundToInt()
+
+                            // Process each pinch event sequentially. This prevents several
+                            // asynchronous corrections from racing and moving the page away
+                            // from the fingers during a continuous gesture.
+                            zoom = newZoom
+                            withFrameNanos { }
+                            withFrameNanos { }
+                            horizontalScroll.scrollTo(
+                                targetX.coerceIn(0, horizontalScroll.maxValue)
+                            )
+                            if (anchorPage != null && anchorFraction != null && oldItemSize != null) {
+                                val newItemSize = listState.layoutInfo.visibleItemsInfo
+                                    .firstOrNull { it.index == anchorPage }
+                                    ?.size
+                                    ?: (oldItemSize * appliedFactor).roundToInt()
+                                val desiredItemTop = centroid.y - anchorFraction * newItemSize
+                                // LazyColumn item offsets are measured from the content
+                                // edge; scrollToItem(0) keeps the first item after top padding.
+                                // viewportStartOffset is negative when top content padding exists.
+                                val targetScrollOffset = (
+                                    -viewportStart - desiredItemTop
+                                ).roundToInt()
+                                listState.scrollToItem(anchorPage, targetScrollOffset)
+                            }
+                        }
                     }
             ) {
                 LazyColumn(
@@ -525,12 +563,23 @@ fun PdfPagesViewer(
                                 contentDescription = stringResource(R.string.pdf_search)
                             )
                         }
+                        if (onDownload != null) {
+                            IconButton(onClick = { onDownload.invoke() }) {
+                                Text(
+                                    text = "↓",
+                                    fontSize = 24.sp,
+                                    modifier = Modifier.semantics {
+                                        contentDescription = downloadDescription
+                                    }
+                                )
+                            }
+                        }
                     }
                 }
             }
 
             AnimatedVisibility(
-                visible = zoomControlsVisible,
+                visible = toolsPanelVisible,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
@@ -541,15 +590,12 @@ fun PdfPagesViewer(
                     zoom = zoom,
                     onZoomOut = {
                         zoom = (zoom - 0.5f).coerceAtLeast(1f)
-                        showZoomControls()
                     },
                     onZoomIn = {
                         zoom = (zoom + 0.5f).coerceAtMost(MAX_ZOOM)
-                        showZoomControls()
                     },
                     onReset = {
                         zoom = 1f
-                        showZoomControls()
                     }
                 )
             }
@@ -609,7 +655,11 @@ private fun ZoomBar(
     }
 }
 
-private fun Modifier.pinchToZoom(onZoom: (Float) -> Unit): Modifier = pointerInput(Unit) {
+private fun Modifier.pinchToZoom(
+    onZoom: suspend (Float, Offset, Offset) -> Unit
+): Modifier = pointerInput(Unit) {
+    val gestureScope = CoroutineScope(currentCoroutineContext())
+    val zoomMutex = Mutex()
     awaitEachGesture {
         awaitFirstDown(requireUnconsumed = false)
         var totalZoom = 1f
@@ -618,6 +668,8 @@ private fun Modifier.pinchToZoom(onZoom: (Float) -> Unit): Modifier = pointerInp
             val event = awaitPointerEvent()
             if (event.changes.count { it.pressed } < 2) continue
             val zoomChange = event.calculateZoom()
+            val previousCentroid = event.calculateCentroid(useCurrent = false)
+            val centroid = event.calculateCentroid()
             totalZoom *= zoomChange
             if (!pastTouchSlop) {
                 val zoomMotion = abs(1f - totalZoom) *
@@ -625,7 +677,11 @@ private fun Modifier.pinchToZoom(onZoom: (Float) -> Unit): Modifier = pointerInp
                 pastTouchSlop = zoomMotion > viewConfiguration.touchSlop
             }
             if (pastTouchSlop && zoomChange != 1f) {
-                onZoom(zoomChange)
+                gestureScope.launch {
+                    zoomMutex.withLock {
+                        onZoom(zoomChange, previousCentroid, centroid)
+                    }
+                }
                 event.changes.forEach { change ->
                     if (change.pressed) change.consume()
                 }

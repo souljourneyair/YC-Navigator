@@ -55,6 +55,7 @@ import com.yc.navigator.ui.preview.PdfPreviewScreen
 import com.yc.navigator.ui.screens.CenteringScreen
 import com.yc.navigator.ui.screens.ConversionsScreen
 import com.yc.navigator.ui.screens.DocumentsScreen
+import com.yc.navigator.ui.screens.AipParserScreen
 import com.yc.navigator.ui.screens.HelpScreen
 import com.yc.navigator.ui.screens.JournalsScreen
 import com.yc.navigator.ui.screens.MenuScreen
@@ -431,6 +432,8 @@ fun PilotApp(viewModel: NavigatorViewModel = viewModel()) {
                     )
 
                     else -> when (menuPage) {
+                        "aip_parser" -> AipParserScreen(languageTag = languageTag)
+
                         "conversions" -> ConversionsScreen(
                             languageTag = languageTag,
                             onBack = { menuPage = "menu" }
@@ -484,6 +487,7 @@ fun PilotApp(viewModel: NavigatorViewModel = viewModel()) {
                         )
 
                         else -> MenuScreen(
+                            onAipParser = { menuPage = "aip_parser" },
                             onConversions = { menuPage = "conversions" },
                             onCentering = { menuPage = "centering" },
                             onHelp = { menuPage = "help" },

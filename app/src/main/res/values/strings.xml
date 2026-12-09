@@ -11,6 +11,11 @@
     <string name="nav_settings">Настройки</string>
     <string name="menu_conversions">Преобразования</string>
     <string name="menu_centering">Центровка</string>
+    <string name="menu_aip_parser">AIP парсер</string>
+    <string name="menu_aip_parser_hint">Просмотр публикации AIP и документов CAICA</string>
+    <string name="aip_parser_menu">Меню</string>
+    <string name="aip_parser_menu_error">Не удалось загрузить структуру AIP</string>
+    <string name="aip_parser_pdf_error">Не удалось загрузить PDF</string>
     <string name="menu_conversions_hint">Пересчёт единиц и величин</string>
     <string name="menu_centering_hint">Расчёт центровки воздушного судна</string>
     <string name="menu_help_hint">Справка по обозначениям и расчётам</string>
@@ -463,6 +468,9 @@
     <string name="help_calculations_content">• δн = δ − ΔM ± 180°.\n• УВ = δн − МПУ.\n• УС = asin(U · sin(УВ) / Vи).\n• МК = МПУ − УС.\n• W — путевая скорость по ветровому треугольнику.\n• t = S / W × 60, округление вверх до минуты.\n• Qрасч — от резерва Q60 вверх по маршруту с учётом qч и времени участков.\n• Нб.прив. = 100 + Нпреп − ((t0 − 15) / 300) · (100 + Нпреп).</string>
     <string name="help_disclaimer">Справка носит информационный характер и не заменяет официальные документы, РЛЭ и действующие правила. Проверяйте расчёты перед полётом.</string>
     <string name="pdf_search">Поиск по документу</string>
+    <string name="pdf_download">Скачать PDF</string>
+    <string name="pdf_download_saved">PDF сохранён</string>
+    <string name="pdf_download_error">Не удалось сохранить PDF</string>
     <string name="pdf_search_hint">Введите слово или фразу</string>
     <string name="pdf_search_loading">Подготовка поиска…</string>
     <string name="pdf_search_error">Не удалось прочитать текст PDF</string>
@@ -472,5 +480,8 @@
     <string name="pdf_search_previous">Предыдущее совпадение</string>
     <string name="pdf_search_next">Следующее совпадение</string>
     <string name="pdf_search_no_text">В этом PDF нет текстового слоя. Для сканированных страниц поиск недоступен.</string>
+    <string name="aip_parser_bookmarks">PDF Bookmarks</string>
+    <string name="aip_parser_bookmarks_empty">No PDF bookmarks yet</string>
+    <string name="aip_parser_bookmark_page">Page %1$d</string>
 </resources>
 

@@ -12,8 +12,8 @@ android {
         applicationId = "com.yc.navigator"
         minSdk = 28
         targetSdk = 37
-        versionCode = 11
-        versionName = "2.9.4"
+        versionCode = 12
+        versionName = "3.0"
     }
 
     val releaseStorePath = System.getenv("ANDROID_KEYSTORE_PATH")
@@ -83,6 +83,7 @@ dependencies {
     implementation("com.tom-roush:pdfbox-android:2.0.27.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20240303")
 
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
